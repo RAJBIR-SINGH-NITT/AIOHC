@@ -1,9 +1,9 @@
 {
-  "name": "my-health",
+  "name": "healthadda",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "My Health: one patient profile shared by the patient, clinic, lab and medical shop.",
+  "description": "HealthAdda: one patient profile shared by the patient, clinic, lab and medical shop.",
   "engines": {
     "node": ">=22"
   },

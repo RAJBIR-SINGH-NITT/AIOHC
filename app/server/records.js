@@ -344,7 +344,7 @@ export async function addCaregiver(ctx, me, b) {
   const rel = oneOf(b.rel, RELATIONS, 'Relation');
   lookupLimit(me.id);
   return ctx.db.tx(async (q) => {
-    const cid = await findPatient(ctx, q, b.phone) || fail('No My Health account uses this number. Ask them to create one first.');
+    const cid = await findPatient(ctx, q, b.phone) || fail('No HealthAdda account uses this number. Ask them to create one first.');
     if (cid === me.id) fail('You cannot add yourself.');
     const added = await q.query('insert into caregivers values ($1,$2,$3,$4) on conflict do nothing returning 1', [me.id, cid, rel, Date.now()]);
     if (!added.length) fail('This person is already your caregiver.');

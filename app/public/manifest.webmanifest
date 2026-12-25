@@ -1,6 +1,6 @@
 {
-  "name": "My Health",
-  "short_name": "My Health",
+  "name": "HealthAdda",
+  "short_name": "HealthAdda",
   "description": "One health profile for the whole journey.",
   "start_url": "/",
   "display": "standalone",

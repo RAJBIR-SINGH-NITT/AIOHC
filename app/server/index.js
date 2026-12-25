@@ -10,6 +10,6 @@ const ctx = { config, keys: makeKeyring(config.key), sms: makeSms(config), db: a
 await prepare(ctx);
 const app = await buildApp(ctx);
 await app.listen({ port: config.port, host: config.host });
-console.log(`My Health is running at http://localhost:${config.port}${config.testMode ? '  (TEST MODE: use made-up data only)' : ''}`);
+console.log(`HealthAdda is running at http://localhost:${config.port}${config.testMode ? '  (TEST MODE: use made-up data only)' : ''}`);
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, async () => { await app.close(); await ctx.db.close(); process.exit(0); });

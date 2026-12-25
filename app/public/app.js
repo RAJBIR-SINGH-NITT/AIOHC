@@ -1,4 +1,4 @@
-/* My Health web app. Screens are plain HTML strings; all data and every permission check live on the server. */
+/* HealthAdda web app. Screens are plain HTML strings; all data and every permission check live on the server. */
 (function(){
 'use strict';
 var LANG=(function(){try{return localStorage.getItem('myhealth_lang')||'en';}catch(e){return 'en';}})();
@@ -42,7 +42,7 @@ function opt(list,sel){return list.map(function(x){var v=typeof x==='string'?x:x
 async function api(method,path,body){
   var r;
   try{r=await fetch('/api/'+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}
-  catch(e){throw 'No connection to My Health. Check your internet and try again.';}
+  catch(e){throw 'No connection to HealthAdda. Check your internet and try again.';}
   var d=await r.json().catch(function(){return {};});
   if(r.ok)return d;
   if(r.status===401&&session)signedOut();
@@ -118,7 +118,7 @@ function alertsFor(pid){return (db.alerts||[]).filter(function(a){return a.patie
 function showSms(code,purpose){
   var old=document.getElementById('smsbox'); if(old)old.remove();
   var d=document.createElement('div'); d.id='smsbox'; d.className='sms'; d.setAttribute('role','status');
-  d.innerHTML='<div class="from">&#128241; SMS &middot; MYHLTH &middot; now</div><div style="margin:6px 0 2px">'+esc(purpose)+'</div><div class="code">'+code+'</div><div class="small muted">Test mode: no real SMS is sent. The code is valid for 5 minutes.</div><div class="actions" style="margin-top:10px"><button class="sm" data-act="otpFill">Fill the code</button><button class="sm alt" data-act="smsClose">Close</button></div>';
+  d.innerHTML='<div class="from">&#128241; SMS &middot; HLTADA &middot; now</div><div style="margin:6px 0 2px">'+esc(purpose)+'</div><div class="code">'+code+'</div><div class="small muted">Test mode: no real SMS is sent. The code is valid for 5 minutes.</div><div class="actions" style="margin-top:10px"><button class="sm" data-act="otpFill">Fill the code</button><button class="sm alt" data-act="smsClose">Close</button></div>';
   document.body.appendChild(d); translate(d);
 }
 function hideSms(){var o=document.getElementById('smsbox'); if(o)o.remove();}
@@ -203,7 +203,7 @@ function home(){
   '<p class="lead">Book the doctor, get tests, receive reports and order medicines, all linked to one patient profile. The patient decides who sees what.</p>'+
   '<div class="cta"><button class="big" data-act="goLogin" data-role="patient">I am a patient</button><button class="big alt" data-act="goLogin" data-role="clinic">I run a clinic</button></div>'+
   '<div class="trust"><span>Encrypted records</span><span>Tamil, Hindi, English</span><span>Works on any phone</span></div></div>'+
-  '<div class="art"><svg viewBox="0 0 460 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of the My Health app on a phone"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a352"/><stop offset="1" stop-color="#0f766e"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2e1"/><stop offset="1" stop-color="#bfe6cc"/></linearGradient></defs><path d="M60 210C40 120 120 40 230 42s210 70 196 170-98 150-210 150S78 300 60 210z" fill="url(#g2)"/><path d="M28 300c30-40 70-34 84-8-34 6-58 18-84 8z" fill="#86cf9f"/><path d="M40 318c24-50 66-58 86-36-30 12-56 30-86 36z" fill="#4fb174"/><path d="M410 90c-30-20-62-4-66 22 26-6 46-8 66-22z" fill="#86cf9f"/><path d="M420 112c-34-6-58 16-56 40 22-14 40-22 56-40z" fill="#4fb174"/><rect x="160" y="40" width="150" height="300" rx="26" fill="#0d2b18"/><rect x="169" y="52" width="132" height="276" rx="18" fill="#ffffff"/><rect x="169" y="52" width="132" height="58" rx="18" fill="url(#g1)"/><rect x="169" y="90" width="132" height="20" fill="url(#g1)"/><path d="M185 70h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="#fff"/><rect x="206" y="72" width="60" height="7" rx="3.5" fill="#fff" opacity=".9"/><rect x="206" y="84" width="40" height="5" rx="2.5" fill="#fff" opacity=".6"/><rect x="180" y="122" width="110" height="58" rx="10" fill="#eef9f1"/><text x="190" y="140" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">Your token</text><text x="190" y="170" font-family="Segoe UI,Arial" font-size="28" font-weight="800" fill="#15803d">07</text><text x="236" y="160" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">~12 min</text><rect x="180" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><rect x="238" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><text x="206" y="218" text-anchor="middle" font-size="18">💊</text><text x="264" y="218" text-anchor="middle" font-size="18">🧪</text><rect x="180" y="244" width="110" height="34" rx="10" fill="#e0f4f1"/><path d="M188 262h12l5-9 7 18 6-12 4 3h22" stroke="#0f766e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="180" y="286" width="110" height="28" rx="14" fill="#15803d"/><text x="235" y="304" text-anchor="middle" font-family="Segoe UI,Arial" font-size="10" font-weight="700" fill="#fff">Book a doctor</text><g><rect x="300" y="150" width="140" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="322" cy="176" r="12" fill="#e1f4e7"/><path d="M316 176l4 4 8-8" stroke="#15803d" stroke-width="2.6" fill="none" stroke-linecap="round"/><text x="342" y="172" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Report ready</text><text x="342" y="187" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Shared with doctor</text></g><g><rect x="22" y="110" width="146" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="44" cy="136" r="12" fill="#e0f4f1"/><text x="44" y="141" text-anchor="middle" font-size="12">📞</text><text x="64" y="132" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">AI reminder call</text><text x="64" y="147" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Tamil · Hindi · English</text></g><g><rect x="34" y="214" width="130" height="46" rx="14" fill="#fff" stroke="#cfe8d6"/><text x="52" y="242" font-size="14">🔒</text><text x="72" y="234" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Patient decides</text><text x="72" y="249" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">OTP approval</text></g><path d="M355 248c0-10 14-14 20-4 6-10 20-6 20 4 0 14-20 24-20 24s-20-10-20-24z" fill="#ef4444" opacity=".9"/></svg></div></section>'+
+  '<div class="art"><svg viewBox="0 0 460 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of the HealthAdda app on a phone"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a352"/><stop offset="1" stop-color="#0f766e"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2e1"/><stop offset="1" stop-color="#bfe6cc"/></linearGradient></defs><path d="M60 210C40 120 120 40 230 42s210 70 196 170-98 150-210 150S78 300 60 210z" fill="url(#g2)"/><path d="M28 300c30-40 70-34 84-8-34 6-58 18-84 8z" fill="#86cf9f"/><path d="M40 318c24-50 66-58 86-36-30 12-56 30-86 36z" fill="#4fb174"/><path d="M410 90c-30-20-62-4-66 22 26-6 46-8 66-22z" fill="#86cf9f"/><path d="M420 112c-34-6-58 16-56 40 22-14 40-22 56-40z" fill="#4fb174"/><rect x="160" y="40" width="150" height="300" rx="26" fill="#0d2b18"/><rect x="169" y="52" width="132" height="276" rx="18" fill="#ffffff"/><rect x="169" y="52" width="132" height="58" rx="18" fill="url(#g1)"/><rect x="169" y="90" width="132" height="20" fill="url(#g1)"/><path d="M185 70h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="#fff"/><rect x="206" y="72" width="60" height="7" rx="3.5" fill="#fff" opacity=".9"/><rect x="206" y="84" width="40" height="5" rx="2.5" fill="#fff" opacity=".6"/><rect x="180" y="122" width="110" height="58" rx="10" fill="#eef9f1"/><text x="190" y="140" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">Your token</text><text x="190" y="170" font-family="Segoe UI,Arial" font-size="28" font-weight="800" fill="#15803d">07</text><text x="236" y="160" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">~12 min</text><rect x="180" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><rect x="238" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><text x="206" y="218" text-anchor="middle" font-size="18">💊</text><text x="264" y="218" text-anchor="middle" font-size="18">🧪</text><rect x="180" y="244" width="110" height="34" rx="10" fill="#e0f4f1"/><path d="M188 262h12l5-9 7 18 6-12 4 3h22" stroke="#0f766e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="180" y="286" width="110" height="28" rx="14" fill="#15803d"/><text x="235" y="304" text-anchor="middle" font-family="Segoe UI,Arial" font-size="10" font-weight="700" fill="#fff">Book a doctor</text><g><rect x="300" y="150" width="140" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="322" cy="176" r="12" fill="#e1f4e7"/><path d="M316 176l4 4 8-8" stroke="#15803d" stroke-width="2.6" fill="none" stroke-linecap="round"/><text x="342" y="172" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Report ready</text><text x="342" y="187" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Shared with doctor</text></g><g><rect x="22" y="110" width="146" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="44" cy="136" r="12" fill="#e0f4f1"/><text x="44" y="141" text-anchor="middle" font-size="12">📞</text><text x="64" y="132" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">AI reminder call</text><text x="64" y="147" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Tamil · Hindi · English</text></g><g><rect x="34" y="214" width="130" height="46" rx="14" fill="#fff" stroke="#cfe8d6"/><text x="52" y="242" font-size="14">🔒</text><text x="72" y="234" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Patient decides</text><text x="72" y="249" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">OTP approval</text></g><path d="M355 248c0-10 14-14 20-4 6-10 20-6 20 4 0 14-20 24-20 24s-20-10-20-24z" fill="#ef4444" opacity=".9"/></svg></div></section>'+
   '<div class="sec-h" id="portals" style="margin-top:30px"><h2>Choose your portal</h2><p>Sign in as who you are. '+(pub.testMode?'Test accounts are listed at the bottom.':'')+'</p></div>'+
   '<div class="cards">'+cards+'</div>'+
   '<div class="statband"><div><b>1</b><span>profile for the whole journey</span></div><div><b>4</b><span>partners: clinic, lab, scan centre, medical shop</span></div><div><b>3</b><span>languages, with large text mode</span></div><div><b>0</b><span>patient records visible to the admin</span></div></div>'+
@@ -438,7 +438,7 @@ function caregiverHtml(){
   var list=cg.map(function(c){return '<div class="scanbox"><b>'+esc(c.name)+'</b> <span class="muted">('+esc(c.rel)+')</span> <span class="mono">'+esc(c.id)+'</span><div class="actions"><button class="sm danger" data-act="rmCare" data-id="'+esc(c.id)+'">Remove</button></div></div>';}).join('')||'<p class="muted small">No family caregiver added yet.</p>';
   return '<section class="card" style="margin-top:18px" id="famsec"><h2>&#128106; Family caregiver</h2><p class="small muted">A son, daughter or other family member can approve sharing for you, and see your records and visits. Useful for elderly parents.</p>'+list+
   '<form data-form="care" autocomplete="off"><div class="row"><div><label for="cg-ph">Their mobile number</label><input id="cg-ph" name="phone" inputmode="numeric" placeholder="9000000004" required></div><div><label for="cg-rel">They are my</label><select id="cg-rel" name="rel">'+opt(REL)+'</select></div></div>'+
-  '<p class="small muted">They need their own My Health account. They can see all your records until you remove them.</p><div class="actions"><button type="submit" class="sm">Add caregiver</button></div></form></section>';
+  '<p class="small muted">They need their own HealthAdda account. They can see all your records until you remove them.</p><div class="actions"><button type="submit" class="sm">Add caregiver</button></div></form></section>';
 }
 var BLOOD=['','A+','A-','B+','B-','AB+','AB-','O+','O-'];
 function emergencyHtml(){
@@ -502,7 +502,7 @@ function lookupForm(scopeLabel){
   else if(r){
     var q=db.requests.filter(function(x){return x.from===session.id&&x.patientId===r.pid;})[0];
     res='<div class="scanbox"><b>Patient found: <span class="mono">'+esc(r.pid)+'</span></b><div class="small muted">Nothing about this patient is shown until they approve.</div>'+
-    (q&&q.status==='pending'?'<p class="small" style="margin-top:8px"><span class="badge warn">Waiting for patient approval</span> Ask the patient, or their family caregiver, to open My Health and press Approve.</p>':
+    (q&&q.status==='pending'?'<p class="small" style="margin-top:8px"><span class="badge warn">Waiting for patient approval</span> Ask the patient, or their family caregiver, to open HealthAdda and press Approve.</p>':
      q&&q.status==='approved'?'<p class="small" style="margin-top:8px"><span class="badge ok">Approved</span> '+(q.n||0)+' record'+(q.n===1?'':'s')+' shared with you.</p><div class="actions"><button class="sm alt" data-act="askAgain" data-pid="'+esc(r.pid)+'">Ask again</button></div>':
      '<div class="actions">'+(q&&q.status==='declined'?'<span class="badge bad">Declined last time</span>':'')+'<button class="sm" data-act="askAgain" data-pid="'+esc(r.pid)+'">Ask patient to share '+scopeLabel+'</button></div>')+
     (session.role==='clinic'?(r.em?'<div class="emcard" style="margin-top:14px"><h3>&#128680; Emergency summary</h3>'+emBody(r.em)+'<p class="small muted" style="margin-top:8px">Opened '+fmt(Date.now())+'. The patient and their family have been told.</p></div>':
@@ -704,14 +704,14 @@ function decodeImage(file){
 
 /* ---------- reminder, read aloud ---------- */
 var CALLT={
- en:{visit:'Hello, this is the My Health assistant calling for {name}. This is a reminder: your follow-up visit at {place} is on {date}. Press 1 to confirm. Press 2 to choose another date.',
-     test:'Hello, this is the My Health assistant calling for {name}. This is a reminder: your {test} at {place} is on {date} at {time}. Press 1 to confirm. Press 2 to change the time.',
+ en:{visit:'Hello, this is the HealthAdda assistant calling for {name}. This is a reminder: your follow-up visit at {place} is on {date}. Press 1 to confirm. Press 2 to choose another date.',
+     test:'Hello, this is the HealthAdda assistant calling for {name}. This is a reminder: your {test} at {place} is on {date} at {time}. Press 1 to confirm. Press 2 to change the time.',
      ok:'Thank you. Your visit is confirmed. Get well soon.',rebook:'Okay. We are opening the booking page so you can choose another date.',lab:'Okay. The lab will call you to change the time.'},
- ta:{visit:'வணக்கம், இது My Health உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் மறுபரிசோதனை வருகை {date} அன்று உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். வேறு தேதியைத் தேர்ந்தெடுக்க 2-ஐ அழுத்தவும்.',
-     test:'வணக்கம், இது My Health உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் {test} பரிசோதனை {date} அன்று {time} மணிக்கு உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். நேரத்தை மாற்ற 2-ஐ அழுத்தவும்.',
+ ta:{visit:'வணக்கம், இது HealthAdda உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் மறுபரிசோதனை வருகை {date} அன்று உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். வேறு தேதியைத் தேர்ந்தெடுக்க 2-ஐ அழுத்தவும்.',
+     test:'வணக்கம், இது HealthAdda உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் {test} பரிசோதனை {date} அன்று {time} மணிக்கு உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். நேரத்தை மாற்ற 2-ஐ அழுத்தவும்.',
      ok:'நன்றி. உங்கள் வருகை உறுதி செய்யப்பட்டது. விரைவில் நலம் பெறுங்கள்.',rebook:'சரி. வேறு தேதியைத் தேர்ந்தெடுக்க முன்பதிவு பக்கத்தைத் திறக்கிறோம்.',lab:'சரி. நேரத்தை மாற்ற ஆய்வகம் உங்களை அழைக்கும்.'},
- hi:{visit:'नमस्ते, मैं My Health सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी दोबारा जाँच की मुलाक़ात {date} को है। पुष्टि करने के लिए 1 दबाएँ। दूसरी तारीख़ चुनने के लिए 2 दबाएँ।',
-     test:'नमस्ते, मैं My Health सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी {test} जाँच {date} को {time} बजे है। पुष्टि करने के लिए 1 दबाएँ। समय बदलने के लिए 2 दबाएँ।',
+ hi:{visit:'नमस्ते, मैं HealthAdda सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी दोबारा जाँच की मुलाक़ात {date} को है। पुष्टि करने के लिए 1 दबाएँ। दूसरी तारीख़ चुनने के लिए 2 दबाएँ।',
+     test:'नमस्ते, मैं HealthAdda सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी {test} जाँच {date} को {time} बजे है। पुष्टि करने के लिए 1 दबाएँ। समय बदलने के लिए 2 दबाएँ।',
      ok:'धन्यवाद। आपकी मुलाक़ात पक्की हो गई है। जल्दी ठीक हो जाइए।',rebook:'ठीक है। दूसरी तारीख़ चुनने के लिए बुकिंग पेज खोल रहे हैं।',lab:'ठीक है। समय बदलने के लिए लैब आपको कॉल करेगी।'}
 };
 var LOC={en:'en-IN',ta:'ta-IN',hi:'hi-IN'};
@@ -734,8 +734,8 @@ function renderCall(){
   if(!callState){if(box)box.remove();return;}
   if(!box){box=document.createElement('div');box.id='callbox';box.className='modal';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Reminder call');document.body.appendChild(box);}
   var c=callState, h;
-  if(c.stage==='talk')h='<div class="av">&#129302;</div><h2>My Health assistant</h2><div class="st">Voice reminder</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="ghost" data-act="callKey" data-k="1">1 &middot; Confirm</button><button class="ghost" data-act="callKey" data-k="2">2 &middot; Change</button></div><div class="keys" style="margin-top:10px"><button class="ghost sm" data-act="callRepeat">Repeat</button><button class="red sm" data-act="callEnd">Hang up</button></div>';
-  else h='<div class="av">&#9989;</div><h2>My Health assistant</h2><div class="st">Call finished</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="big" data-act="callEnd">Close</button></div>';
+  if(c.stage==='talk')h='<div class="av">&#129302;</div><h2>HealthAdda assistant</h2><div class="st">Voice reminder</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="ghost" data-act="callKey" data-k="1">1 &middot; Confirm</button><button class="ghost" data-act="callKey" data-k="2">2 &middot; Change</button></div><div class="keys" style="margin-top:10px"><button class="ghost sm" data-act="callRepeat">Repeat</button><button class="red sm" data-act="callEnd">Hang up</button></div>';
+  else h='<div class="av">&#9989;</div><h2>HealthAdda assistant</h2><div class="st">Call finished</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="big" data-act="callEnd">Close</button></div>';
   box.innerHTML='<div class="call">'+h+'<p class="small" style="color:#cfe1f5;margin:14px 0 0">Preview: your phone or computer reads the reminder aloud. Real phone calls are not connected yet.</p></div>';
   translate(box);
 }
@@ -775,7 +775,7 @@ async function act(a,el){
   else if(a==='fs'){FS=+d.s;try{localStorage.setItem('myhealth_fs',FS);}catch(e){}keep=true;}
   else if(a==='otpBack'){view.otp=null;hideSms();}
   else if(a==='regBack'){view.reg=null;hideSms();}
-  else if(a==='otpResend'){if(view.otp)await sendCode(view.otp,'Your My Health sign-in code is');}
+  else if(a==='otpResend'){if(view.otp)await sendCode(view.otp,'Your HealthAdda sign-in code is');}
   else if(a==='otpFill'){var o2=view.reg||view.otp, inp=$('#otp-code')||$('#rg-code');if(o2&&inp){inp.value=o2.testCode;inp.focus();}hideSms();return;}
   else if(a==='smsClose'){hideSms();return;}
   else if(a==='tile'){var g=d.go.split(':');
@@ -853,13 +853,13 @@ var FORMS={
     var id=f.id.value.trim().toUpperCase(), r=await post('activate',{id:id,code:f.code.value,pass:f.pass.value});
     flash(r.name+' is active. Sign in with your ID and passcode.');view={name:'login',role:view.role,prefill:id};
   },
-  otpSend:async function(f){var o={phone:digits(f.phone.value)};await sendCode(o,'Your My Health sign-in code is');view.otp=o;},
+  otpSend:async function(f){var o={phone:digits(f.phone.value)};await sendCode(o,'Your HealthAdda sign-in code is');view.otp=o;},
   otpVerify:async function(f){await post('otp/verify',{phone:view.otp.phone,code:f.code.value});hideSms();await enter();},
   regSend:async function(f){
     if(!pub.selfReg)throw 'Patient registration is closed by the administrator.';
     var o={name:f.name.value.trim(),phone:digits(f.phone.value)};
     if(!o.name)throw 'Please enter your name.';
-    await sendCode(o,'Your My Health account code is');view.reg=o;
+    await sendCode(o,'Your HealthAdda account code is');view.reg=o;
   },
   regVerify:async function(f){
     var r=await post('otp/verify',{phone:view.reg.phone,name:view.reg.name,code:f.code.value});

@@ -1,4 +1,4 @@
-# My Health app
+# HealthAdda app
 
 The working app: one server and one database shared by all five portals, so a booking made on the patient's phone appears on the clinic's computer at once.
 

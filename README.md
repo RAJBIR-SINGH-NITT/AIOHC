@@ -1,10 +1,10 @@
-# My Health: All-in-One Health Care
+# HealthAdda: All-in-One Health Care
 
 One patient profile that connects the clinic, the lab or scan centre and the medical shop, so the family stops being the messenger.
 
 ## The app
 
-The working app with a shared server is in [`app/`](app/README.md). The files below are the earlier browser-only demo.
+HealthAdda, the working app with a shared server, is in [`app/`](app/README.md). The files below are the earlier browser-only demo, which still uses the old name, My Health.
 
 ## Live website
 
