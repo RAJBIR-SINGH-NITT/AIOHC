@@ -2,6 +2,10 @@
 
 One patient profile that connects the clinic, the lab or scan centre and the medical shop, so the family stops being the messenger.
 
+## The app
+
+The working app with a shared server is in [`app/`](app/README.md). The files below are the earlier browser-only demo.
+
 ## Live website
 
 Once GitHub Pages is on (Settings > Pages > Deploy from a branch > `main`, `/ (root)`), the demo is live at https://rajbir-singh-nitt.github.io/AIOHC/ . `index.html` is the same file as `demo/My_Health_demo_v3.html`.
