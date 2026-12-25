@@ -1,0 +1,23 @@
+{
+  "name": "my-health",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "My Health: one patient profile shared by the patient, clinic, lab and medical shop.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js",
+    "reset": "node server/reset.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  }
+}
