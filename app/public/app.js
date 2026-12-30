@@ -1,19 +1,19 @@
-/* HealthAdda web app. Screens are plain HTML strings; all data and every permission check live on the server. */
+/* Staneal web app. Screens are plain HTML strings; all data and every permission check live on the server. */
 (function(){
 'use strict';
-var LANG=(function(){try{return localStorage.getItem('myhealth_lang')||'en';}catch(e){return 'en';}})();
-var FS=(function(){try{return +localStorage.getItem('myhealth_fs')||0;}catch(e){return 0;}})();
+var LANG=(function(){try{return localStorage.getItem('staneal_lang')||'en';}catch(e){return 'en';}})();
+var FS=(function(){try{return +localStorage.getItem('staneal_fs')||0;}catch(e){return 0;}})();
 var cared=[], callState=null;
 var pub={}, db=null, metaMap={}, session=null, inviteShown=null, mine=[], view={name:'home'};
 var tab={patient:'home',clinic:'queue',pharmacy:'work',scan:'work',admin:'overview'};
-var editing=null, flashMsg=null, adminResult={}, scanned=null, lookupRes=null, visitPrefill=null;
+var editing=null, adminResult={}, scanned=null, lookupRes=null, visitPrefill=null;
 
 var ROLES={
-  patient:{ic:'&#129489;',label:'Patient',desc:'Book a doctor, see your turn in the queue, carry prescriptions and test orders as QR codes, and keep every report in one place.',demo:['PAT-1001','demo1234']},
-  clinic:{ic:'&#129658;',label:'Clinic / doctor',desc:'Run the day\'s queue, write prescriptions and test orders, see past records the patient allows, and set follow-ups.',demo:['CLN-001','demo1234'],prefix:'CLN'},
-  pharmacy:{ic:'&#128138;',label:'Medical shop',desc:'Scan a prescription QR or receive an order from the patient, check it and mark medicines given, in full or in part.',demo:['PHR-001','demo1234'],prefix:'PHR'},
-  scan:{ic:'&#129514;',label:'Lab / scan centre',desc:'Scan a test order QR or receive a booking, confirm the date and time, and upload the report.',demo:['SCN-001','demo1234'],prefix:'SCN'},
-  admin:{ic:'&#9881;&#65039;',label:'Administrator',desc:'Add partners and change settings. Cannot open any patient record.',demo:['ADMIN-01','admin1234']}
+  patient:{ic:'user-round',label:'Patient',desc:'Book a doctor, see your turn in the queue, carry prescriptions and test orders as QR codes, and keep every report in one place.',demo:['PAT-1001','demo1234']},
+  clinic:{ic:'stethoscope',label:'Clinic / doctor',desc:'Run the day\'s queue, write prescriptions and test orders, see past records the patient allows, and set follow-ups.',demo:['CLN-001','demo1234'],prefix:'CLN'},
+  pharmacy:{ic:'pill',label:'Medical shop',desc:'Scan a prescription QR or receive an order from the patient, check it and mark medicines given, in full or in part.',demo:['PHR-001','demo1234'],prefix:'PHR'},
+  scan:{ic:'flask-conical',label:'Lab / scan centre',desc:'Scan a test order QR or receive a booking, confirm the date and time, and upload the report.',demo:['SCN-001','demo1234'],prefix:'SCN'},
+  admin:{ic:'lock',label:'Administrator',desc:'Add partners and change settings. Cannot open any patient record.',demo:['ADMIN-01','admin1234']}
 };
 var KIND={order:'Medicine order',emergency:'Emergency summary',profile:'Profile',appt:'Appointment',visit:'Visit note',rx:'Prescription',scanreq:'Test order',scanacc:'Test booked',scanrep:'Test report',dispensed:'Medicines given'};
 var TESTS=['Complete blood count','Blood sugar (fasting)','Lipid profile','Thyroid (TSH)','Urine routine','X-ray','Ultrasound','CT scan','MRI','ECG'];
@@ -22,16 +22,26 @@ var SLOTS=['09:00','09:30','10:00','10:30','11:00','11:30','12:00','16:00','16:3
 var DAY=86400000;
 
 /* ---------- helpers ---------- */
+function ic(n){return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[n]||'')+'</svg>';}
+function tint(n,c){return '<span class="ico '+(c||'')+'">'+ic(n)+'</span>';}
+function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12);}catch(e){}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function fmt(ts){return new Date(ts).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});}
-function fmtD(d){if(!d)return '';var x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});}
+function fmt(ts){return new Date(ts).toLocaleString(LOC[LANG]||'en-IN',{dateStyle:'medium',timeStyle:'short'});}
+function fmtD(d){if(!d)return '';var x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString(LOC[LANG]||'en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});}
 function iso(ts){var d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){return iso(Date.now());}
 function addDays(dstr,n){return iso(new Date(dstr+'T12:00:00').getTime()+n*DAY);}
 function daysUntil(dstr){return Math.round((new Date(dstr+'T12:00:00').getTime()-new Date(today()+'T12:00:00').getTime())/DAY);}
 function nm(id){var a=db.accounts[id];return a&&a.name?a.name:id;}
 function $(s){return document.querySelector(s);}
-function flash(t,type){flashMsg={t:t,type:type||'ok'};}
+function flash(t,type){
+  var bad=type==='bad', box=$('#toast'), d=document.createElement('div');
+  d.className=bad?'bad':''; d.innerHTML=ic(bad||type==='warn'?'triangle-alert':'circle-check')+'<span></span>'; d.lastChild.textContent=t;
+  if(bad)d.setAttribute('role','alert');
+  box.innerHTML='';box.appendChild(d);translate(box);buzz(bad?40:12);
+  var bye=function(){d.classList.add('out');setTimeout(function(){d.remove();},300);};
+  d.onclick=bye;setTimeout(bye,bad?8000:5500);
+}
 function active(role){return Object.values(db.accounts).filter(function(a){return a.role===role&&a.status==='active';}).sort(function(a,b){return a.id<b.id?-1:1;});}
 function metaOf(r){return metaMap[r]||{};}
 function meds(a,given){return (a||[]).map(function(i){var t=esc(i.name)+(i.dose?' - '+esc(i.dose):'')+(i.days?' for '+esc(i.days)+' days':'');return given&&given.indexOf(i.name)>=0?'<span class="given">'+t+'</span> <span class="badge ok">given</span>':t;}).join('<br>');}
@@ -40,10 +50,13 @@ function opt(list,sel){return list.map(function(x){var v=typeof x==='string'?x:x
 
 /* ---------- talking to the server ---------- */
 async function api(method,path,body){
-  var r;
-  try{r=await fetch('/api/'+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}
-  catch(e){throw 'No connection to HealthAdda. Check your internet and try again.';}
-  var d=await r.json().catch(function(){return {};});
+  var r,d;
+  if(window.StanealLocal){r=await window.StanealLocal.request(method,path,body);d=r.body;r.ok=r.status===200;}
+  else{
+    try{r=await fetch('api/'+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}
+    catch(e){throw 'No connection to Staneal. Check your internet and try again.';}
+    d=await r.json().catch(function(){return {};});
+  }
   if(r.ok)return d;
   if(r.status===401&&session)signedOut();
   throw d.error||'Something went wrong. Please try again.';
@@ -69,8 +82,8 @@ async function loadState(){
 /* The server says "changed" when anything this person can see changes. A slow poll covers lost connections. */
 var events=null, refreshTimer=0;
 function listen(){
-  if(events||!window.EventSource)return;
-  events=new EventSource('/api/events');
+  if(events||window.StanealLocal||!window.EventSource)return;
+  events=new EventSource('api/events');
   events.onmessage=refreshSoon;
 }
 function refreshSoon(){clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,250);}
@@ -83,7 +96,7 @@ setInterval(function(){if(!document.hidden)refresh();},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh();});
 function signedOut(){
   if(events){events.close();events=null;}
-  stateSeq++;stopCam();hideSms();callState=null;session=null;db=null;metaMap={};mine=[];cared=[];scanned=null;lookupRes=null;visitPrefill=null;editing=null;inviteShown=null;adminResult={};
+  stateSeq++;stopCam();hideSms();callState=null;sheet=null;session=null;db=null;metaMap={};mine=[];cared=[];scanned=null;lookupRes=null;visitPrefill=null;editing=null;inviteShown=null;adminResult={};
   view={name:'home'};tab={patient:'home',clinic:'queue',pharmacy:'work',scan:'work',admin:'overview'};
 }
 async function enter(){
@@ -116,38 +129,145 @@ function emergencyOf(pid,pool){return (pool||mine).find(function(p){return p.kin
 function alertsFor(pid){return (db.alerts||[]).filter(function(a){return a.patientId===pid&&!a.ack;});}
 
 function showSms(code,purpose){
-  var old=document.getElementById('smsbox'); if(old)old.remove();
+  hideSms();
   var d=document.createElement('div'); d.id='smsbox'; d.className='sms'; d.setAttribute('role','status');
-  d.innerHTML='<div class="from">&#128241; SMS &middot; HLTADA &middot; now</div><div style="margin:6px 0 2px">'+esc(purpose)+'</div><div class="code">'+code+'</div><div class="small muted">Test mode: no real SMS is sent. The code is valid for 5 minutes.</div><div class="actions" style="margin-top:10px"><button class="sm" data-act="otpFill">Fill the code</button><button class="sm alt" data-act="smsClose">Close</button></div>';
-  document.body.appendChild(d); translate(d);
+  d.innerHTML='<div class="from">'+ic('smartphone')+' SMS &middot; STANEAL</div><div style="margin:6px 0 2px">'+esc(purpose)+'</div><div class="code">'+esc(code)+'</div><div class="small muted">Test mode: no real SMS is sent. The code is valid for 5 minutes.</div><div class="actions" style="margin-top:10px"><button class="sm" data-act="otpFill">Fill the code</button><button class="sm alt" data-act="smsClose">Close</button></div>';
+  document.body.appendChild(d); translate(d); buzz(20);
 }
+var NAV={
+  patient:{home:['Home','house'],book:['Book','calendar-plus'],records:['Records','folder-heart'],sharing:['Sharing','shield-check'],family:['Family','users']},
+  clinic:{queue:['Queue','users'],visit:['Prescribe','clipboard-plus'],history:['Patients','history'],flow:['Flow','route']},
+  pharmacy:{work:['Orders','pill'],find:['Find','search'],done:['Given','package-check']},
+  scan:{work:['Orders','flask-conical'],find:['Find','search'],done:['Reports','file-text']},
+  admin:{overview:['Overview','layout-dashboard'],partners:['Partners','handshake'],settings:['Settings','sliders-horizontal'],activity:['Activity','activity'],privacy:['Privacy','lock']}
+};
+var navHtml='', shownAt='', sheet=null, slideTimer=0, slideAt=0, installer=null;
 function hideSms(){var o=document.getElementById('smsbox'); if(o)o.remove();}
 /* ---------- shared view parts ---------- */
 function render(){
-  var u=$('#userbox'), bn=$('#banner');
-  var who=session?(session.role==='patient'?(myProfile().name||'Patient'):session.acc.name):'';
-  u.innerHTML=session?('<span>'+esc(who)+' &middot; <b>'+esc(session.id)+'</b></span><span class="badge ok">&#128274; Signed in securely</span><button class="alt sm" data-act="logout">Sign out</button>'):'';
-  bn.innerHTML=(pub.testMode?'<div class="notice warn testbar"><b>Test version.</b> <span>Use made-up names and numbers only, never real patient details.</span></div>':'')+(pub.announce?'<div class="notice warn"><b>Notice from the administrator:</b> <span>'+esc(pub.announce)+'</span></div>':'');
-  var f=flashMsg?('<div class="notice '+esc(flashMsg.type)+'" role="status">'+esc(flashMsg.t)+'</div>'):'';
-  var body='';
-  if(view.name==='home')body=home();
+  var body='', at=view.name+(session?tab[session.role]:'')+(view.role||'')+(view.otp||view.reg?'code':'');
+  navHtml='';
+  if(view.name==='portal'&&session)body=portalView();
   else if(view.name==='login')body=loginView();
   else if(view.name==='activate')body=activateView();
-  else if(view.name==='portal')body=portalView();
-  $('#app').innerHTML=f+body;
+  else body=home();
+  var app=$('#app');
+  app.innerHTML=body;
+  $('#topbar').innerHTML=topbarHtml(); $('#nav').innerHTML=navHtml; $('#nav').setAttribute('role','tablist');
+  $('#banner').innerHTML=(session&&pub.testMode?'<div>'+(pub.tryOut?'<span>Try-out version. Everything stays on this device. Use made-up details only.</span>':'<span>Test version. Use made-up details only, never real patient details.</span>')+'</div>':'')+(pub.announce?'<div><b>Notice from the administrator:</b> <span>'+esc(pub.announce)+'</span></div>':'');
+  document.body.classList.toggle('in',Boolean(session));
+  var fresh=at!==shownAt; shownAt=at;
+  app.classList.remove('enter'); if(fresh){void app.offsetWidth;app.classList.add('enter');if(fresh)window.scrollTo(0,0);}
   var v=document.getElementById('cam');
   if(v&&camStream&&v.srcObject!==camStream){v.srcObject=camStream;v.play().catch(function(){});}
   document.body.classList.remove('fs-0','fs-1','fs-2');document.body.classList.add('fs-'+FS);
   document.documentElement.lang=LANG==='en'?'en-IN':LANG;
-  Array.prototype.forEach.call(document.querySelectorAll('#langseg button'),function(b){b.classList.toggle('on',b.dataset.l===LANG);b.setAttribute('aria-pressed',b.dataset.l===LANG);});
-  Array.prototype.forEach.call(document.querySelectorAll('#fsseg button'),function(b){b.classList.toggle('on',+b.dataset.s===FS);b.setAttribute('aria-pressed',+b.dataset.s===FS);});
-  renderCall();
-  translate(document.querySelector('header.top'));translate($('#banner'));translate($('#app'));translate(document.querySelector('footer'));
+  applyTheme();
+  ['#topbar','#banner','#app','#nav'].forEach(function(s){translate($(s));});
+  labelCells(app);
+  renderSheet();
+  var chip=app.querySelector('.tabs .on');if(chip)chip.parentNode.scrollLeft=chip.offsetLeft-chip.parentNode.offsetLeft-60;
+  if(view.name==='home'&&!session)startSlides();
   if(pendingSms){var ps=pendingSms;pendingSms=null;showSms(ps[0],ps[1]);}
+  guardBack();
 }
+/* On phones a table is shown as cards, so each cell carries its column's name. */
+function labelCells(root){
+  root.querySelectorAll('table').forEach(function(t){
+    var heads=Array.prototype.map.call(t.querySelectorAll('thead th'),function(h){return h.textContent;});
+    t.querySelectorAll('tbody tr').forEach(function(r){Array.prototype.forEach.call(r.children,function(c,i){
+      if(c.hasAttribute('colspan'))return;
+      if(heads[i])c.setAttribute('data-l',heads[i]);
+      var w=document.createElement('div');w.className='cell';while(c.firstChild)w.appendChild(c.firstChild);c.appendChild(w);});});
+  });
+}
+var THEME=(function(){try{return localStorage.getItem('staneal_theme')||'auto';}catch(e){return 'auto';}})();
+function applyTheme(){
+  var dark=THEME==='dark'||(THEME==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+}
+
+/* ---------- sheets that slide up ---------- */
+var TRY=[
+  ['patient','9000000001','Patient A, the mother','Book a doctor at Kaveri Family Clinic for today.','user-round'],
+  ['clinic','CLN-001','Kaveri Family Clinic','Call in Patient A. Write a prescription, tick a test and save.','stethoscope'],
+  ['patient','9000000001','Patient A again','Order the medicines from Lakshmi Medicals and book the test at Cauvery Diagnostics.','user-round'],
+  ['scan','SCN-001','Cauvery Diagnostics','Open the booking, confirm a time, then upload the report.','flask-conical'],
+  ['pharmacy','PHR-001','Lakshmi Medicals','Open the order, give the medicines and update the delivery.','pill'],
+  ['patient','9000000004','Caregiver D, the son','Approve requests for his mother and see her alerts.','users'],
+  ['admin','ADMIN-01','Administrator','Add a clinic, then try to open a patient record.','lock']
+];
+function sheetHtml(){
+  var n=sheet.name, head=function(t){return '<div class="head"><h2>'+t+'</h2><button class="round" data-act="sheetClose" aria-label="Close">'+ic('x')+'</button></div>';};
+  if(n==='try')return head('Try the full journey')+'<p class="muted small">Tap a person to become them. Go from 1 to 7 to see how one visit moves between everyone.</p>'+TRY.map(function(p,i){
+    var on=session&&(p[0]==='patient'?digits(myProfile().phone)===p[1]:session.id===p[1]);
+    return '<button class="pick'+(on?' on':'')+'" data-act="tryAs" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span><b>'+p[2]+'</b><small>'+p[3]+'</small></span>'+ic(p[4])+'</button>';}).join('');
+  if(n==='partners')return head('Sign in for work')+['clinic','scan','pharmacy','admin'].map(function(r){return '<button class="pick" data-act="goLogin" data-role="'+r+'">'+tint(ROLES[r].ic,r==='pharmacy'?'teal':'')+'<span><b>'+ROLES[r].label+'</b><small>'+ROLES[r].desc+'</small></span></button>';}).join('');
+  if(n==='privacy')return head('How privacy works')+'<div class="steps"><div><b>Stored encrypted</b><span>Each patient\'s records are locked with their own key before they are saved.</span></div><div><b>The patient decides</b><span>A QR code opens one prescription or test order. A doctor, lab or shop that finds a patient by ID or phone sees nothing until the patient or their family caregiver approves.</span></div><div><b>Emergency summary</b><span>If the patient cannot answer, a doctor can open only a short emergency summary. The patient and family are told straight away.</span></div><div><b>Administrator sees none of it</b><span>The administrator manages partners and settings. The server never sends them a patient record.</span></div></div>';
+  if(n==='settings')return head('Settings')+(session?'<div class="scanbox" style="margin:0 0 6px"><div class="small muted">'+(session.role==='patient'?'My ID':'ID')+'</div><div class="idbox">'+esc(session.id)+'</div>'+(session.role==='patient'?'<div class="small muted">Give this ID or your phone number to your clinic, lab or medical shop.</div>':'')+'</div>':'')+
+    '<label>Language</label>'+langSeg('wide')+
+    '<label>Text size</label><div class="seg wide">'+[['0','Normal'],['1','Large'],['2','Largest']].map(function(x){return '<button data-act="fs" data-s="'+x[0]+'" class="'+(+x[0]===FS?'on':'')+'" aria-pressed="'+(+x[0]===FS)+'">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<label>Appearance</label><div class="seg wide">'+[['auto','Automatic'],['light','Light'],['dark','Dark']].map(function(x){return '<button data-act="theme" data-t="'+x[0]+'" class="'+(x[0]===THEME?'on':'')+'" aria-pressed="'+(x[0]===THEME)+'">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<div style="height:18px"></div>'+installHtml()+
+    '<button class="pick" data-act="sheet" data-s="privacy">'+tint('shield-check','teal')+'<span><b>How privacy works</b></span>'+ic('chevron-right')+'</button>'+
+    (window.StanealLocal?'<button class="pick" data-act="sheet" data-s="reset">'+tint('refresh-ccw','warn')+'<span><b>Start again with fresh sample data</b></span>'+ic('chevron-right')+'</button>':'')+
+    (session?'<button class="danger" style="width:100%" data-act="logout">'+ic('log-out')+'<span>Sign out</span></button>':'')+
+    '<p class="legal"><b>Not for emergencies. In an emergency call 112.</b></p>';
+  if(n==='reset')return head('Start again?')+'<p>This clears everything you did in the try-out on this device and brings back the sample people.</p><div class="actions"><button class="danger" data-act="resetTry">Clear and start again</button><button class="alt" data-act="sheetClose">Cancel</button></div>';
+  if(n==='ios')return head('Install on iPhone')+'<p>Open this page in Safari. Tap the Share button, then choose Add to Home Screen.</p>';
+  if(n==='done')return '<div class="big-ok"><svg class="tick" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M29 52l14 14 29-31"/></svg><h1>'+esc(sheet.title)+'</h1>'+(sheet.token?'<p class="muted" style="margin:14px 0 0">Your token</p><div class="token">'+esc(sheet.token)+'</div>':'')+'<p>'+esc(sheet.text)+'</p><button class="big" style="margin-top:14px" data-act="sheetClose">Done</button></div>';
+  if(n==='file')return head('Report file')+(sheet.mime==='application/pdf'?'<p>The report is ready to open.</p>':'<img src="'+sheet.url+'" alt="Report" style="width:100%;border-radius:16px">')+(isNative()?'<button class="big" style="margin-top:14px" data-act="shareFile">'+ic('share-2')+'<span>Open or share</span></button>':'<a class="btn" style="width:100%;margin-top:14px" href="'+sheet.url+'" target="_blank" rel="noopener" download="'+(sheet.mime==='application/pdf'?'report.pdf':'report')+'">'+ic('download')+'<span>Save report</span></a>');
+  if(n==='call'){var c=callState;return '<div class="call"><div class="av">'+ic(c.stage==='talk'?'volume-2':'check')+'</div><h2>Staneal assistant</h2><div class="muted">'+(c.stage==='talk'?'Voice reminder':'Finished')+'</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div>'+
+    (c.stage==='talk'?'<div class="keys"><button data-act="callKey" data-k="1">1 &middot; Confirm</button><button class="alt" data-act="callKey" data-k="2">2 &middot; Change</button></div><div class="keys"><button class="alt sm" data-act="callRepeat">Repeat</button><button class="danger sm" data-act="callEnd">Close</button></div>':'<button class="big" data-act="callEnd">Close</button>')+
+    '<p class="small muted" style="margin-top:14px">Preview: your phone or computer reads the reminder aloud. Real phone calls are not connected yet.</p></div>';}
+  return '';
+}
+function langSeg(c){return '<div class="seg '+(c||'')+'" role="group" aria-label="Language">'+[['en','English'],['ta','தமிழ்'],['hi','हिन्दी']].map(function(x){return '<button data-act="lang" data-l="'+x[0]+'" lang="'+x[0]+'" class="'+(LANG===x[0]?'on':'')+'" aria-pressed="'+(LANG===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';}
+function isNative(){return Boolean(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());}
+function installHtml(){
+  if(isNative()||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)return '';
+  var ios=/iPhone|iPad/.test(navigator.userAgent);
+  if(!installer&&!ios)return '';
+  return '<button class="pick" data-act="'+(installer?'install':'sheet')+'" data-s="ios">'+tint('download')+'<span><b>Install the app</b><small>Puts Staneal on your home screen</small></span>'+ic('chevron-right')+'</button>';
+}
+var sheetShown='', lastFocus=null;
+function renderSheet(){
+  if(callState)sheet={name:'call'};else if(sheet&&sheet.name==='call')sheet=null;
+  var box=$('#sheet'), key=sheet?sheet.name+(sheet.name==='call'?callState.stage:''):'';
+  document.body.classList.toggle('locked',Boolean(sheet));
+  if(!sheet){if(sheetShown){box.innerHTML='';if(lastFocus&&lastFocus.isConnected)lastFocus.focus({preventScroll:true});}sheetShown='';return;}
+  var y=key===sheetShown&&box.querySelector('.panel')?box.querySelector('.panel').scrollTop:0;
+  if(!sheetShown)lastFocus=document.activeElement;
+  box.innerHTML='<div class="modal'+(sheetShown?' still':'')+'"><div class="panel'+(key===sheetShown?' still':'')+'" role="dialog" aria-modal="true" tabindex="-1">'+sheetHtml()+'</div></div>';
+  var p=box.querySelector('.panel'); p.scrollTop=y; if(key!==sheetShown)p.focus({preventScroll:true});
+  var h=p.querySelector('h1,h2'); if(h)p.setAttribute('aria-label',h.textContent);
+  sheetShown=key; translate(box);
+}
+function celebrate(title,text,token){sheet={name:'done',title:title,text:text,token:token};buzz([14,60,24]);}
+/* The phone's Back button closes a sheet, then goes to the first section, and only then leaves the app. */
+function atRoot(){return !sheet&&(session?tab[session.role]===Object.keys(NAV[session.role])[0]&&view.name==='portal':view.name==='home');}
+function guardBack(){if(!atRoot()&&!(history.state&&history.state.in)){try{history.pushState({in:1},'');}catch(e){}}}
+window.addEventListener('popstate',function(){
+  if(atRoot())return;
+  if(sheet){if(callState){callState=null;hush();}sheet=null;}
+  else if(session){stopCam();tab[session.role]=Object.keys(NAV[session.role])[0];view={name:'portal'};scanned=null;}
+  else{hideSms();view={name:'home'};}
+  render();
+});
 var pendingSms=null;
+/* Each portal lists its sections here; render() puts them in the bar at the bottom (or the side on a wide screen). */
 function tabsHtml(role,list){
-  return '<div class="tabs" role="tablist">'+list.map(function(x){return '<button role="tab" aria-selected="'+(tab[role]===x[0])+'" class="'+(tab[role]===x[0]?'on':'')+'" data-act="tab" data-tab="'+x[0]+'">'+x[1]+(x[2]?'<span class="count">'+x[2]+'</span>':'')+'</button>';}).join('')+'</div>';
+  navHtml=list.map(function(x){var n=NAV[role][x[0]], on=tab[role]===x[0];
+    return '<button role="tab" aria-selected="'+on+'" aria-label="'+x[1].replace(/"/g,'')+'" class="'+(on?'on':'')+'" data-act="tab" data-tab="'+x[0]+'">'+ic(n[1])+'<span class="t">'+n[0]+'</span>'+(x[2]?'<span class="count">'+x[2]+'</span>':'')+'</button>';}).join('');
+  return '';
+}
+function topbarHtml(){
+  if(!session)return '';
+  var p=session.role==='patient', name=p?(myProfile().name||'Patient'):session.acc.name.replace(' (sample)',''), h=new Date().getHours();
+  var sub=p?(h<12?'Good morning':h<17?'Good afternoon':'Good evening'):ROLES[session.role].label;
+  return '<button class="sym" data-act="goHome" aria-label="Home"><svg viewBox="0 0 400 400"><use href="#mark"/></svg></button><div class="who"><small>'+sub+'</small><b>'+esc(name)+'</b></div>'+
+    (pub.testMode?'<button class="round" data-act="sheet" data-s="try" aria-label="Switch person">'+ic('repeat')+'</button>':'')+
+    '<button class="round avatar" data-act="sheet" data-s="settings" aria-label="Settings">'+esc((name.match(/[\p{L}\p{M}]+$/u)||name.match(/[\p{L}\p{M}]+/u)||['S'])[0].slice(0,1).toUpperCase())+'</button>';
 }
 function recBody(p,meta){
   var d=[];
@@ -161,7 +281,7 @@ function recBody(p,meta){
   if(p.kind==='scanreq'){add('Test',p.test);add('Reason',p.reason);}
   if(p.kind==='scanacc'){add('Test',p.test);add('Lab',nm(p.scanId));add('Date and time',p.when);}
   if(p.kind==='scanrep'){add('Test',p.test);add('Lab',nm(p.scanId));add('Findings',p.findings);
-    if(p.files)add('Report file',p.files.map(function(f){return '<a href="/api/files/'+esc(f.id)+'" target="_blank" rel="noopener">Open report file</a>';}).join('<br>'),true);}
+    if(p.files)add('Report file',p.files.map(function(f){return '<button class="sm alt" data-act="openFile" data-id="'+esc(f.id)+'">'+ic('eye')+'<span>Open report file</span></button>';}).join('<br>'),true);}
   if(p.kind==='dispensed'){add('Medical shop',nm(p.pharmacyId));add('Given',meds(p.items),true);if(p.partial)add('Note','Part of the prescription. The rest can be bought later with the same QR.');}
   if(p.kind==='profile'){add('Name',p.name);add('Phone',p.phone);}
   if(p.kind==='order'){add('Medical shop',nm(p.pharmacyId));add('How',p.mode==='delivery'?'Home delivery':'Pickup at shop');if(p.address)add('Address',p.address);}
@@ -170,10 +290,11 @@ function recBody(p,meta){
 }
 function sourceOf(p){return p.kind==='scanrep'||p.kind==='scanacc'?p.scanId:p.kind==='dispensed'?p.pharmacyId:p.clinicId;}
 function recList(list,empty){
-  return list.map(function(p){
-    return '<details class="rec"><summary><span class="badge">'+KIND[p.kind]+'</span><span>'+fmt(p.ts)+'</span><span class="muted small">'+esc(nm(sourceOf(p)))+'</span></summary><div class="body">'+recBody(p,metaOf(p.rid))+'</div></details>';
-  }).join('')||'<p class="muted small">'+empty+'</p>';
+  return list.map(function(p){var k=KINDIC[p.kind], about=p.kind==='visit'?p.diagnosis:p.test||(p.items?p.items.map(function(i){return i.name;}).join(', '):p.reason);
+    return '<details class="rec"><summary>'+tint(k[0],k[1])+'<span class="rt"><b>'+KIND[p.kind]+'</b><span>'+(about?esc(about)+' &middot; ':'')+esc(nm(sourceOf(p)))+'<br>'+fmt(p.ts)+'</span></span></summary><div class="body">'+recBody(p,metaOf(p.rid))+'</div></details>';
+  }).join('')||emptyHtml('folder-heart',empty);
 }
+function emptyHtml(icon,text){return '<div class="empty">'+tint(icon)+'<div>'+text+'</div></div>';}
 function codeOf(p){return p.code||'';}
 function qrSvg(text){
   if(typeof qrcode==='undefined')return '<p class="small muted">QR image unavailable. Use the code below.</p>';
@@ -190,98 +311,65 @@ function queueInfo(apptRid){
 function stateBadge(a){return a.state==='waiting'?'<span class="badge warn">Waiting</span>':a.state==='in'?'<span class="badge">With doctor</span>':a.state==='done'?'<span class="badge ok">Seen</span>':a.state==='cancelled'?'<span class="badge bad">Cancelled</span>':'<span class="badge bad">Missed</span>';}
 
 /* ---------- home ---------- */
-function home(){
-  var cards=Object.keys(ROLES).map(function(r){
-    return '<div class="role"><div class="ic" aria-hidden="true">'+ROLES[r].ic+'</div><h2>'+ROLES[r].label+'</h2><p>'+ROLES[r].desc+'</p><button data-act="goLogin" data-role="'+r+'">Sign in</button></div>';
-  }).join('');
-  var demo='<tr><td>Patient</td><td class="mono">9000000001</td><td>OTP shown on screen</td></tr>'+
-    '<tr><td>Family caregiver (son of Patient A)</td><td class="mono">9000000004</td><td>OTP shown on screen</td></tr>'+
-    ['clinic','pharmacy','scan','admin'].map(function(r){return '<tr><td>'+ROLES[r].label+'</td><td class="mono">'+ROLES[r].demo[0]+'</td><td class="mono">'+ROLES[r].demo[1]+'</td></tr>';}).join('')+
-    '<tr><td>Patient (more)</td><td class="mono">9000000002, 9000000003</td><td>OTP shown on screen</td></tr><tr><td>Clinic, shop, lab (more)</td><td class="mono">CLN-002, PHR-002, SCN-002</td><td class="mono">demo1234</td></tr>';
-  return '<section class="hero2"><div><span class="eyebrow">&#127807; Connected care for every family</span>'+
-  '<h1>One health profile. <em>Every step of care.</em></h1>'+
-  '<p class="lead">Book the doctor, get tests, receive reports and order medicines, all linked to one patient profile. The patient decides who sees what.</p>'+
-  '<div class="cta"><button class="big" data-act="goLogin" data-role="patient">I am a patient</button><button class="big alt" data-act="goLogin" data-role="clinic">I run a clinic</button></div>'+
-  '<div class="trust"><span>Encrypted records</span><span>Tamil, Hindi, English</span><span>Works on any phone</span></div></div>'+
-  '<div class="art"><svg viewBox="0 0 460 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration of the HealthAdda app on a phone"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a352"/><stop offset="1" stop-color="#0f766e"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f2e1"/><stop offset="1" stop-color="#bfe6cc"/></linearGradient></defs><path d="M60 210C40 120 120 40 230 42s210 70 196 170-98 150-210 150S78 300 60 210z" fill="url(#g2)"/><path d="M28 300c30-40 70-34 84-8-34 6-58 18-84 8z" fill="#86cf9f"/><path d="M40 318c24-50 66-58 86-36-30 12-56 30-86 36z" fill="#4fb174"/><path d="M410 90c-30-20-62-4-66 22 26-6 46-8 66-22z" fill="#86cf9f"/><path d="M420 112c-34-6-58 16-56 40 22-14 40-22 56-40z" fill="#4fb174"/><rect x="160" y="40" width="150" height="300" rx="26" fill="#0d2b18"/><rect x="169" y="52" width="132" height="276" rx="18" fill="#ffffff"/><rect x="169" y="52" width="132" height="58" rx="18" fill="url(#g1)"/><rect x="169" y="90" width="132" height="20" fill="url(#g1)"/><path d="M185 70h6v6h6v6h-6v6h-6v-6h-6v-6h6z" fill="#fff"/><rect x="206" y="72" width="60" height="7" rx="3.5" fill="#fff" opacity=".9"/><rect x="206" y="84" width="40" height="5" rx="2.5" fill="#fff" opacity=".6"/><rect x="180" y="122" width="110" height="58" rx="10" fill="#eef9f1"/><text x="190" y="140" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">Your token</text><text x="190" y="170" font-family="Segoe UI,Arial" font-size="28" font-weight="800" fill="#15803d">07</text><text x="236" y="160" font-family="Segoe UI,Arial" font-size="9" fill="#4a5f52">~12 min</text><rect x="180" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><rect x="238" y="190" width="52" height="46" rx="10" fill="#eef9f1"/><text x="206" y="218" text-anchor="middle" font-size="18">💊</text><text x="264" y="218" text-anchor="middle" font-size="18">🧪</text><rect x="180" y="244" width="110" height="34" rx="10" fill="#e0f4f1"/><path d="M188 262h12l5-9 7 18 6-12 4 3h22" stroke="#0f766e" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="180" y="286" width="110" height="28" rx="14" fill="#15803d"/><text x="235" y="304" text-anchor="middle" font-family="Segoe UI,Arial" font-size="10" font-weight="700" fill="#fff">Book a doctor</text><g><rect x="300" y="150" width="140" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="322" cy="176" r="12" fill="#e1f4e7"/><path d="M316 176l4 4 8-8" stroke="#15803d" stroke-width="2.6" fill="none" stroke-linecap="round"/><text x="342" y="172" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Report ready</text><text x="342" y="187" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Shared with doctor</text></g><g><rect x="22" y="110" width="146" height="52" rx="14" fill="#fff" stroke="#cfe8d6"/><circle cx="44" cy="136" r="12" fill="#e0f4f1"/><text x="44" y="141" text-anchor="middle" font-size="12">📞</text><text x="64" y="132" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">AI reminder call</text><text x="64" y="147" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">Tamil · Hindi · English</text></g><g><rect x="34" y="214" width="130" height="46" rx="14" fill="#fff" stroke="#cfe8d6"/><text x="52" y="242" font-size="14">🔒</text><text x="72" y="234" font-family="Segoe UI,Arial" font-size="11" font-weight="700" fill="#13261b">Patient decides</text><text x="72" y="249" font-family="Segoe UI,Arial" font-size="9.5" fill="#4a5f52">OTP approval</text></g><path d="M355 248c0-10 14-14 20-4 6-10 20-6 20 4 0 14-20 24-20 24s-20-10-20-24z" fill="#ef4444" opacity=".9"/></svg></div></section>'+
-  '<div class="sec-h" id="portals" style="margin-top:30px"><h2>Choose your portal</h2><p>Sign in as who you are. '+(pub.testMode?'Test accounts are listed at the bottom.':'')+'</p></div>'+
-  '<div class="cards">'+cards+'</div>'+
-  '<div class="statband"><div><b>1</b><span>profile for the whole journey</span></div><div><b>4</b><span>partners: clinic, lab, scan centre, medical shop</span></div><div><b>3</b><span>languages, with large text mode</span></div><div><b>0</b><span>patient records visible to the admin</span></div></div>'+
-  '<div class="sec-h"><h2>How it works</h2><p>From the first booking to the follow-up visit, every step is connected.</p></div>'+
-  '<div class="flow">'+[['Book','Token and live waiting time'],['Prescribe','Digital prescription and test orders'],['Test','Lab books it from the QR'],['Report','Goes to patient and doctor'],['Follow up','Medicines and reminders']].map(function(x){return '<div><b>'+x[0]+'</b><span>'+x[1]+'</span></div>';}).join('')+'</div>'+
-  '<div class="sec-h"><h2>What makes it different</h2><p>Built for small local clinics and for families caring for elderly parents.</p></div>'+
-  '<div class="feat">'+[['&#128274;','Patient-controlled privacy','Records are stored encrypted. A place that looks you up sees nothing until you approve or show your QR.'],['&#128222;','Reminders you can hear','Follow-up and test reminders in the app, read aloud in your language.'],['&#128106;','Family caregiver','A son or daughter can approve sharing and follow visits for an elderly parent.'],['&#128680;','Emergency summary','If the patient cannot answer, a doctor sees blood group and allergies, and the family is told at once.'],['&#128138;','Medicines by QR','Pick up at the shop or get home delivery, with live status from the pharmacy.'],['&#128200;','Live clinic queue','Patients see their token and estimated wait, so the waiting room stays calm.']].map(function(f){return '<div><i>'+f[0]+'</i><b>'+f[1]+'</b><p>'+f[2]+'</p></div>';}).join('')+'</div>'+
 
-  (!pub.testMode?'':'<div class="card" style="margin-top:18px"><h2>Try the journey in 5 minutes</h2><ol class="script">'+
-  '<li><b>Patient</b>: sign in with phone 9000000001 and the OTP shown on screen. Book a doctor at Kaveri Family Clinic for today. Note the token and the waiting time.</li>'+
-  '<li><b>Clinic</b> CLN-001: In Today\'s queue, press <i>Call in</i>. Ask for access to past records, then approve it as the patient or as the family caregiver (phone 9000000004). Write the prescription, tick a blood test and set a follow-up date.</li>'+
-  '<li><b>Patient</b>: On Home, order the medicines from Lakshmi Medicals for pickup or home delivery, and book the test at Cauvery Diagnostics. When a follow-up is due, press <i>Hear this reminder</i>.</li>'+
-  '<li><b>Lab</b> SCN-001: Open the booking, confirm a date and time, then upload the report.</li>'+
-  '<li><b>Medical shop</b> PHR-001: Open the order (or scan the QR), give the medicines, then update the delivery status.</li>'+
-  '<li><b>Clinic</b>: Under Patient history, find 9000000001 and try <i>Emergency access</i>. The family is told at once.</li></ol></div>')+
-  '<div class="card" style="margin-top:18px"><h2>How privacy works</h2><div class="steps" style="grid-template-columns:1fr">'+
-  '<div><b>Stored encrypted</b>Each patient\'s records are locked with their own key before they are saved.</div>'+
-  '<div><b>The patient decides</b>A QR code opens one prescription or test order. A doctor, lab or shop that finds a patient by ID or phone sees nothing until the patient or their family caregiver approves.</div>'+
-  '<div><b>Emergency summary</b>If the patient cannot answer, a doctor can open only a short emergency summary. The patient and family are told straight away.</div>'+
-  '<div><b>Administrator sees none of it</b>The administrator manages partners and settings. The server never sends them a patient record.</div>'+
-  '</div></div>'+
-  (!pub.testMode?'':'<div class="card" style="margin-top:18px"><details><summary><b>Demo sign-ins</b></summary><div class="tw" style="margin-top:10px"><table><thead><tr><th>Who</th><th>Phone or ID</th><th>Code or passcode</th></tr></thead><tbody>'+demo+'</tbody></table></div>'+
-  '<p class="small muted" style="margin-top:10px">Patients sign in with their phone number and a one-time code. In test mode the code appears on screen instead of a real SMS. Clinics, shops and labs use their ID and passcode.</p></details></div>');
+/* ---------- welcome ---------- */
+function home(){
+  var orbit=[['calendar-check',''],['flask-conical','teal'],['file-text',''],['pill','teal'],['bell','warn']].map(function(x,i){return '<span class="ico '+x[1]+'" style="--a:'+(i*72)+'deg">'+ic(x[0])+'</span>';}).join('');
+  var slides=[
+    ['<div class="halo"></div><div class="orbit">'+orbit+'</div><div class="core"><svg viewBox="0 0 400 400"><use href="#mark"/></svg></div>','All your care in one app','Book the doctor, get tests, receive reports and order medicines, all linked to one patient profile.'],
+    ['<div class="halo"></div><div class="ticket"><div class="small">Your token</div><div class="token">7</div><div class="dots3"><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></div><div class="small" style="margin-top:10px">Live waiting time</div></div>','Wait at home, not in a queue','See your token move live and leave home when your turn is near.'],
+    ['<div class="halo"></div><div class="askcard"><div style="display:flex;gap:11px;align-items:center">'+tint('shield-check','teal')+'<b>Wants to see your records</b></div><div class="fake"><span>Approve</span><span>Decline</span></div></div>','You decide who sees what','Nobody opens your past records until you or your family caregiver approve.']
+  ];
+  return '<div class="welcome"><div class="topline"><img src="'+(document.documentElement.dataset.theme==='dark'?'logo-on-dark.svg':'logo.svg')+'" alt="Staneal">'+langSeg()+'</div>'+
+    '<div class="slides" id="slides">'+slides.map(function(s){return '<div class="slide"><div class="art" aria-hidden="true">'+s[0]+'</div><h1>'+s[1]+'</h1><p>'+s[2]+'</p></div>';}).join('')+'</div>'+
+    '<div class="pager" id="pager" aria-hidden="true"><i class="on"></i><i></i><i></i></div>'+
+    '<div class="cta"><button class="big" data-act="goLogin" data-role="patient">'+ic('smartphone')+'<span>Continue with mobile number</span></button>'+
+    '<button class="alt" data-act="sheet" data-s="partners"><span>I work at a clinic, lab or shop</span></button>'+
+    (pub.testMode?'<button class="teal" style="min-height:54px;border-radius:18px" data-act="sheet" data-s="try">'+ic('sparkles')+'<span>Try it with sample people</span></button>':'')+installHtml()+'</div>'+
+    '<p class="legal">Not for emergencies. In an emergency call 112.<br><button class="link" data-act="sheet" data-s="privacy">How privacy works</button></p></div>';
+}
+function startSlides(){
+  var s=$('#slides'), dots=$('#pager').children; clearInterval(slideTimer);
+  s.scrollLeft=slideAt*s.clientWidth;
+  var mark=function(){Array.prototype.forEach.call(dots,function(d,i){d.classList.toggle('on',i===slideAt);});}; mark();
+  s.onscroll=function(){slideAt=Math.round(s.scrollLeft/Math.max(1,s.clientWidth));mark();};
+  s.onpointerdown=s.onfocus=function(){clearInterval(slideTimer);};
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  slideTimer=setInterval(function(){if(!s.isConnected){clearInterval(slideTimer);return;}if(!sheet&&!document.hidden)s.scrollTo({left:((slideAt+1)%3)*s.clientWidth,behavior:'smooth'});},4800);
+}
+function backBtn(role){return '<button class="back" data-act="'+(role?'goLogin':'goWelcome')+'" data-role="'+(role||'')+'">'+ic('arrow-left')+'<span>Back</span></button>';}
+function codeForm(form,phone,go,backAct){
+  return '<form data-form="'+form+'" autocomplete="off"><p class="muted"><span>Code sent to</span> <b>+91 ••••••'+esc(phone.slice(-4))+'</b></p><label for="otp-code">Enter the 6-digit code</label><input class="otp" id="otp-code" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>'+
+    '<div class="actions"><button type="submit" class="big">'+go+'</button></div><div class="actions" style="justify-content:space-between"><button type="button" class="link" data-act="'+backAct+'">Change number</button><button type="button" class="link" data-act="otpResend">Send the code again</button></div></form>';
 }
 
 function loginView(){
-  var r=view.role, R=ROLES[r], pre=view.prefill||'';
-  if(r==='patient'){
-    var o=view.otp;
-    var formH=!o?'<form data-form="otpSend" autocomplete="off"><label for="li-phone">Mobile number</label><input id="li-phone" name="phone" inputmode="numeric" maxlength="14" placeholder="10 digit number" required autocomplete="tel"><p class="small muted" style="margin-top:8px">We will send a 6-digit code to this number.</p>'+
-      '<div class="actions"><button type="submit" class="big">Send OTP</button>'+(pub.testMode?'<button type="button" class="alt" data-act="fillDemo">Fill demo number</button>':'')+'</div></form>':
-      '<form data-form="otpVerify" autocomplete="off"><p>Code sent to <b>+91 ••••••'+esc(o.phone.slice(-4))+'</b></p><label for="otp-code">Enter the 6-digit code</label><input id="otp-code" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required style="font-size:26px;letter-spacing:.3em;font-family:var(--mono);max-width:260px">'+
-      '<div class="actions"><button type="submit" class="big">Verify and sign in</button><button type="button" class="alt" data-act="otpBack">Change number</button></div><p class="small" style="margin-top:12px"><button class="link" data-act="otpResend">Send the code again</button></p></form>';
-    return '<p><button class="link" data-act="home">&larr; All portals</button></p>'+
-    '<div class="card" style="max-width:500px"><h1 style="font-size:26px">Patient sign in</h1><p class="muted">For patients and family members.</p>'+formH+
-    '<hr style="border:0;border-top:1px solid var(--line);margin:20px 0 14px"><p class="small"><button class="link" data-act="goActivate" data-role="patient">New here? Create a patient account</button></p></div>';
-  }
-  var extra='';
-  if(r!=='admin')extra='<button class="link" data-act="goActivate" data-role="'+r+'">Activate invited ID</button>';
-  return '<p><button class="link" data-act="home">&larr; All portals</button></p>'+
-  '<div class="card" style="max-width:460px"><h1 style="font-size:21px">'+R.label+' sign in</h1>'+
-  '<form data-form="login" autocomplete="off"><label for="li-id">ID</label><input id="li-id" name="id" value="'+esc(pre)+'" required autocapitalize="characters">'+
-  '<label for="li-pass">Passcode</label><input id="li-pass" name="pass" type="password" required>'+
-  '<div class="actions"><button type="submit">Sign in</button>'+(pub.testMode?'<button type="button" class="alt" data-act="fillDemo">Fill demo sign-in</button>':'')+'</div></form>'+
-  '<p class="small muted" style="margin-top:14px">'+extra+'</p>'+
-  (r!=='admin'?'<p class="small muted">Forgot your passcode? Ask the administrator for a new invite code.</p>':'')+'</div>';
+  var r=view.role, R=ROLES[r];
+  if(r==='patient')return '<div class="narrow">'+backBtn()+tint('smartphone')+'<h1 style="margin:16px 0 8px">What is your mobile number?</h1><p class="muted">For patients and family members.</p>'+
+    (view.otp?codeForm('otpVerify',view.otp.phone,'Verify and sign in','otpBack'):
+    '<form data-form="otpSend" autocomplete="off"><label for="li-phone">Mobile number</label><input id="li-phone" name="phone" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digit number" required autocomplete="tel-national"><p class="small muted" style="margin-top:8px">We will send a 6-digit code to this number.</p><button type="submit" class="big">Send OTP</button>'+(pub.testMode?'<div class="actions"><button type="button" class="alt sm" data-act="fillDemo">Fill demo number</button></div>':'')+'</form>')+
+    '<p style="margin-top:24px"><button class="link" data-act="goActivate" data-role="patient">New here? Create a patient account</button></p></div>';
+  return '<div class="narrow">'+backBtn()+tint(R.ic,r==='pharmacy'?'teal':'')+'<h1 style="margin:16px 0 8px">'+R.label+'</h1><p class="muted">'+R.desc+'</p>'+
+    '<form data-form="login" autocomplete="off"><label for="li-id">ID</label><input id="li-id" name="id" value="'+esc(view.prefill||'')+'" required autocapitalize="characters" autocomplete="username"><label for="li-pass">Passcode</label><input id="li-pass" name="pass" type="password" required autocomplete="current-password">'+
+    '<div class="actions"><button type="submit" class="big">Sign in</button></div>'+(pub.testMode?'<div class="actions"><button type="button" class="alt sm" data-act="fillDemo">Fill demo sign-in</button></div>':'')+'</form>'+
+    (r!=='admin'?'<p style="margin-top:22px"><button class="link" data-act="goActivate" data-role="'+r+'">Activate invited ID</button></p><p class="small muted">Forgot your passcode? Ask the administrator for a new invite code.</p>':'')+'</div>';
 }
 
 function activateView(){
-  var r=view.role, isP=r==='patient';
-  if(isP){
-    var rg=view.reg;
-    var fh=!rg?'<form data-form="regSend" autocomplete="off"><label for="rg-name">Your name</label><input id="rg-name" name="name" required autocomplete="name"><label for="rg-ph">Mobile number</label><input id="rg-ph" name="phone" inputmode="numeric" maxlength="14" placeholder="10 digit number" required>'+
-      '<div class="actions"><button type="submit" class="big">Send OTP</button></div></form>':
-      '<form data-form="regVerify" autocomplete="off"><p>Code sent to <b>+91 ••••••'+esc(rg.phone.slice(-4))+'</b></p><label for="rg-code">Enter the 6-digit code</label><input id="rg-code" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required style="font-size:26px;letter-spacing:.3em;font-family:var(--mono);max-width:260px">'+
-      '<div class="actions"><button type="submit" class="big">Verify and create account</button><button type="button" class="alt" data-act="regBack">Back</button></div></form>';
-    return '<p><button class="link" data-act="goLogin" data-role="patient">&larr; Back to sign in</button></p>'+
-    '<div class="card" style="max-width:500px"><h1 style="font-size:26px">Create a patient account</h1><p class="muted">You get a patient ID to give your clinic. Your name and phone are stored encrypted, and only you and the places you allow can read them.</p>'+fh+'</div>';
-  }
-  return '<p><button class="link" data-act="goLogin" data-role="'+r+'">&larr; Back to sign in</button></p>'+
-  '<div class="card" style="max-width:460px"><h1 style="font-size:21px">Activate invited ID</h1>'+
-  '<p class="small muted">Enter the ID and invite code the administrator gave you, and choose your own passcode. Nobody else will know it.</p>'+
-  '<form data-form="activate" autocomplete="off"><label for="ac-id">Invited ID</label><input id="ac-id" name="id" placeholder="'+(ROLES[r].prefix||'')+'-003" required autocapitalize="characters">'+
-  '<label for="ac-code">Invite code</label><input id="ac-code" name="code" required autocapitalize="characters" spellcheck="false">'+
-  '<label for="ac-pass">New passcode (at least 8 characters)</label><input id="ac-pass" name="pass" type="password" minlength="8" required autocomplete="new-password">'+
-  '<label for="ac-pass2">Repeat passcode</label><input id="ac-pass2" name="pass2" type="password" minlength="8" required autocomplete="new-password">'+
-  '<div class="actions"><button type="submit">Activate</button></div></form></div>';
+  var r=view.role;
+  if(r==='patient')return '<div class="narrow">'+backBtn('patient')+tint('user-plus','teal')+'<h1 style="margin:16px 0 8px">Create a patient account</h1><p class="muted">You get a patient ID to give your clinic. Your name and phone are stored encrypted, and only you and the places you allow can read them.</p>'+
+    (view.reg?codeForm('regVerify',view.reg.phone,'Verify and create account','regBack'):
+    '<form data-form="regSend" autocomplete="off"><label for="rg-name">Your name</label><input id="rg-name" name="name" required autocomplete="name"><label for="rg-ph">Mobile number</label><input id="rg-ph" name="phone" type="tel" inputmode="numeric" maxlength="14" placeholder="10 digit number" required autocomplete="tel-national"><div class="actions"><button type="submit" class="big">Send OTP</button></div></form>')+'</div>';
+  return '<div class="narrow">'+backBtn(r)+tint('user-plus','teal')+'<h1 style="margin:16px 0 8px">Activate invited ID</h1><p class="muted">Enter the ID and invite code the administrator gave you, and choose your own passcode. Nobody else will know it.</p>'+
+    '<form data-form="activate" autocomplete="off"><label for="ac-id">Invited ID</label><input id="ac-id" name="id" placeholder="'+(ROLES[r].prefix||'')+'-003" required autocapitalize="characters"><label for="ac-code">Invite code</label><input id="ac-code" name="code" required autocapitalize="characters" spellcheck="false">'+
+    '<label for="ac-pass">New passcode (at least 8 characters)</label><input id="ac-pass" name="pass" type="password" minlength="8" required autocomplete="new-password"><label for="ac-pass2">Repeat passcode</label><input id="ac-pass2" name="pass2" type="password" minlength="8" required autocomplete="new-password"><div class="actions"><button type="submit" class="big">Activate</button></div></form></div>';
 }
 
 function portalView(){
   var r=session.role;
-  var title='<h1 style="font-size:22px">'+ROLES[r].label+' portal</h1>';
-  if(r==='patient')return title+patientHtml();
-  if(r==='clinic')return title+clinicHtml();
-  if(r==='pharmacy')return title+partnerHtml('rx');
-  if(r==='scan')return title+partnerHtml('scanreq');
-  return title+adminHtml();
+  return r==='patient'?patientHtml():r==='clinic'?clinicHtml():r==='pharmacy'?partnerHtml('rx'):r==='scan'?partnerHtml('scanreq'):adminHtml();
 }
+var KINDIC={order:['bike','teal'],emergency:['siren','bad'],profile:['user-round',''],appt:['calendar-check',''],visit:['stethoscope',''],rx:['pill','teal'],scanreq:['flask-conical','warn'],scanacc:['clock','warn'],scanrep:['file-text','ok'],dispensed:['package-check','ok']};
 
 /* ---------- patient ---------- */
 var SCOPES={history:'Past visits, prescriptions, test reports and medicine history',rx:'Open prescriptions only',tests:'Open test orders only'};
@@ -289,7 +377,7 @@ function pendingReqs(){return db.requests.filter(function(q){return q.patientId=
 function famPending(){var fam=caredFor();return db.requests.filter(function(q){return fam.indexOf(q.patientId)>=0&&q.status==='pending';});}
 function famAlerts(){var out=[];caredFor().forEach(function(pid){out=out.concat(alertsFor(pid));});return out;}
 function alertHtml(a,forName){
-  return '<div class="card alertcard" style="margin-bottom:16px"><h2 style="color:var(--bad)">&#128680; Emergency summary opened</h2><p>'+(forName?'<b>'+esc(forName)+'</b>: ':'')+'The emergency summary was opened by <b>'+esc(nm(a.from))+'</b> on '+fmt(a.ts)+'.</p><p class="small muted">Reason given: '+esc(a.reason)+'. If you did not expect this, please call the clinic.</p><div class="actions"><button class="sm" data-act="ackAlert" data-id="'+esc(a.id)+'">OK, I have seen this</button></div></div>';
+  return '<div class="card alertcard" style="margin-bottom:16px"><h2 style="color:var(--bad)">'+ic('siren')+' Emergency summary opened</h2><p>'+(forName?'<b>'+esc(forName)+'</b>: ':'')+'The emergency summary was opened by <b>'+esc(nm(a.from))+'</b> on '+fmt(a.ts)+'.</p><p class="small muted">Reason given: '+esc(a.reason)+'. If you did not expect this, please call the clinic.</p><div class="actions"><button class="sm" data-act="ackAlert" data-id="'+esc(a.id)+'">OK, I have seen this</button></div></div>';
 }
 function patientHtml(){
   var reqs=pendingReqs(), fam=caredFor(), fr=famPending(), fa=famAlerts();
@@ -313,7 +401,7 @@ function patientFamily(){
     var recs=cared.filter(function(p){return p.patientId===pid&&p.kind!=='profile';});
     var appts=recs.filter(function(p){var m=metaOf(p.rid).appt;return p.kind==='appt'&&m&&m.date>=today()&&(m.state==='waiting'||m.state==='in');}).map(function(p){var q=queueInfo(p.rid);
       return '<div class="scanbox"><b>'+esc(nm(p.clinicId))+'</b>, '+fmtD(p.date)+' &middot; Token <b>'+q.appt.token+'</b> '+stateBadge(q.appt)+(q.appt.date===today()&&q.appt.state==='waiting'?'<div class="small muted">'+q.ahead+' ahead, about '+q.wait+' minutes.</div>':'')+'</div>';}).join('');
-    return al+'<section class="card" style="margin-bottom:18px"><h2>&#128106; '+esc(prof.name||pid)+' <span class="muted small" style="font-weight:400">'+esc(pid)+(rel?' &middot; you are their '+esc(rel.toLowerCase()):'')+'</span></h2>'+
+    return al+'<section class="card" style="margin-bottom:18px"><h2>'+ic('users')+' '+esc(prof.name||pid)+' <span class="muted small" style="font-weight:400">'+esc(pid)+(rel?' &middot; you are their '+esc(rel.toLowerCase()):'')+'</span></h2>'+
     '<p class="small muted">You can approve sharing and follow visits for this person because they added you as their family caregiver.</p>'+
     '<h3>Requests to see their records</h3>'+reqs+(appts?'<h3>Upcoming visits</h3>'+appts:'')+
     '<h3>Recent records</h3>'+recList(recs.slice(0,8),'No records yet.')+'</section>';
@@ -326,57 +414,51 @@ function reminders(){
     var booked=mine.some(function(a){return a.kind==='appt'&&a.clinicId===v.clinicId&&a.ts>v.ts;});
     var d=daysUntil(v.followUp); if(d<-3||booked)return;
     out.push({d:d,html:'<b>Follow-up visit at '+esc(nm(v.clinicId))+'</b> on '+fmtD(v.followUp)+' <span class="muted small">('+(d===0?'today':d<0?Math.abs(d)+' days ago':'in '+d+' day'+(d>1?'s':''))+')</span>'+
-      '<div class="small muted">'+(d<=7?'<span class="badge warn">Due soon</span>':'<span class="badge">Scheduled</span>')+(metaOf(v.rid).confirmed?' <span class="badge ok">&#10003; Confirmed</span>':'')+'</div>'+
-      '<div class="actions" style="margin-top:10px"><button class="sm teal" data-act="aiCall" data-i="'+lastRem.length+'">&#128266; Hear this reminder</button><button class="sm alt" data-act="bookFollow" data-clinic="'+esc(v.clinicId)+'" data-date="'+esc(v.followUp<t0?t0:v.followUp)+'">Book this visit</button></div>'});
+      '<div class="small muted">'+(d<=7?'<span class="badge warn">Due soon</span>':'<span class="badge">Scheduled</span>')+(metaOf(v.rid).confirmed?' <span class="badge ok">'+ic('check')+' Confirmed</span>':'')+'</div>'+
+      '<div class="actions" style="margin-top:10px"><button class="sm teal" data-act="aiCall" data-i="'+lastRem.length+'">'+ic('volume-2')+' Hear this reminder</button><button class="sm alt" data-act="bookFollow" data-clinic="'+esc(v.clinicId)+'" data-date="'+esc(v.followUp<t0?t0:v.followUp)+'">Book this visit</button></div>'});
     lastRem.push({type:'visit',key:v.rid,place:nm(v.clinicId),clinic:v.clinicId,date:v.followUp<t0?t0:v.followUp});
   });
   mine.filter(function(p){return p.kind==='scanacc';}).forEach(function(a){
     if(mine.some(function(r){return r.kind==='scanrep'&&r.ref===a.ref;}))return;
     var d=a.when?daysUntil(a.when.slice(0,10)):0; if(d<0)return;
-    out.push({d:d,html:'<b>'+esc(a.test)+' at '+esc(nm(a.scanId))+'</b> on '+esc(a.when||'')+'<div class="small muted">The report will appear here when the lab uploads it.'+(metaOf(a.rid).confirmed?' <span class="badge ok">&#10003; Confirmed</span>':'')+'</div>'+'<div class="actions" style="margin-top:10px"><button class="sm teal" data-act="aiCall" data-i="'+lastRem.length+'">&#128266; Hear this reminder</button></div>'});
+    out.push({d:d,html:'<b>'+esc(a.test)+' at '+esc(nm(a.scanId))+'</b> on '+esc(a.when||'')+'<div class="small muted">The report will appear here when the lab uploads it.'+(metaOf(a.rid).confirmed?' <span class="badge ok">'+ic('check')+' Confirmed</span>':'')+'</div>'+'<div class="actions" style="margin-top:10px"><button class="sm teal" data-act="aiCall" data-i="'+lastRem.length+'">'+ic('volume-2')+' Hear this reminder</button></div>'});
     lastRem.push({type:'test',key:a.rid,place:nm(a.scanId),test:a.test,date:(a.when||'').slice(0,10),time:(a.when||'').slice(11)});
   });
   out.sort(function(a,b){return a.d-b.d;});
   return out;
 }
 function patientHome(){
-  var appts=mine.filter(function(p){return p.kind==='appt'&&metaOf(p.rid).appt&&metaOf(p.rid).appt.date>=today()&&['waiting','in'].indexOf(metaOf(p.rid).appt.state)>=0;});
-  var apptHtml=appts.map(function(p){var q=queueInfo(p.rid),a=q.appt;
-    return '<div class="card" style="margin-bottom:12px"><div class="inline" style="align-items:center"><div><div class="small muted">Token at '+esc(nm(p.clinicId))+', '+fmtD(p.date)+'</div><div class="token">'+a.token+'</div></div><div>'+stateBadge(a)+
-    '<div style="margin-top:6px">'+(a.state==='in'?'<b>It is your turn. Please go in.</b>':a.date===today()?(q.ahead===0?'<b>You are next.</b>':'<b>'+q.ahead+' ahead of you.</b>')+' Estimated wait about <b>'+q.wait+' minutes</b>.':'Booked for '+fmtD(a.date)+(p.slot?', '+esc(p.slot):'')+'.')+'</div>'+
-    '<div class="small muted">The estimate updates as the clinic calls patients in.</div></div></div></div>';}).join('');
-  var rem=reminders().map(function(r){return '<div class="scanbox" style="margin-top:8px">'+r.html+'</div>';}).join('');
-  var open=mine.filter(function(p){return rxOpen(p)||trOpen(p);});
-  var shops=active('pharmacy'), labs=active('scan');
-  var qr=open.map(function(p){
-    var isRx=p.kind==='rx', m=metaOf(p.rid);
-    var title=isRx?'Prescription':'Test order: '+esc(p.test);
-    var sub=isRx?meds(p.items,m.given):esc(p.reason||'');
-    var sentTo=isRx?(m.orderTo?'<span class="badge ok">Order sent to '+esc(nm(m.orderTo))+'</span>'+(m.mode?' '+dBadge(m):''):''):(m.bookTo?'<span class="badge ok">Booking sent to '+esc(nm(m.bookTo))+'</span>':'');
-    var list=isRx?shops:labs;
-    var how=isRx?'<div class="radio-cards" role="radiogroup" aria-label="How do you want your medicines?" style="margin-top:10px"><label><input type="radio" name="mode" value="pickup" checked>&#127978; Pick up at shop</label><label><input type="radio" name="mode" value="delivery">&#128757; Home delivery</label></div>'+
-      '<label for="ad-'+p.rid+'">Delivery address (only for home delivery)</label><textarea id="ad-'+p.rid+'" name="addr" rows="2" placeholder="House, street, area"></textarea>':'';
-    var send=(isRx?m.orderTo:m.bookTo)?'':'<form data-form="sendTo" data-rid="'+p.rid+'" class="noprint" style="margin-top:8px"><label for="st-'+p.rid+'">'+(isRx?'Order medicines from':'Book the test at')+'</label><select id="st-'+p.rid+'" name="to">'+opt(list.map(function(a){return [a.id,a.name+', '+a.area];}))+'</select>'+how+'<div class="actions"><button type="submit">'+(isRx?'Send order':'Book test')+'</button></div></form>';
-    return '<div class="qrcard" id="qc-'+p.rid+'"><b>'+title+'</b><div class="small muted">'+fmt(p.ts)+' &middot; '+esc(nm(p.clinicId))+'</div>'+qrSvg(codeOf(p))+'<div class="small">'+sub+'</div><div style="margin-top:6px">'+sentTo+(m.given&&m.given.length?' <span class="badge warn">Partly given</span>':'')+'</div>'+send+
-    '<div class="actions noprint"><button class="sm alt" data-act="printQr" data-rid="'+p.rid+'">Print slip</button><details><summary class="small" style="cursor:pointer;color:var(--accent)">Show code as text</summary><div class="codebox">'+esc(codeOf(p))+'</div></details></div></div>';
-  }).join('')||'<p class="muted small">No open prescriptions or test orders. New ones appear here after a clinic visit.</p>';
-  var visits=mine.filter(function(p){return p.kind==='visit';}).slice(0,3);
-  var journeys=visits.map(function(v){return '<div class="scanbox"><div class="small"><b>'+esc(v.diagnosis||'Visit')+'</b> &middot; '+esc(nm(v.clinicId))+' &middot; '+fmt(v.ts)+'</div>'+journeyHtml(v,mine)+'</div>';}).join('')||'<p class="muted small">Your journey will show here after your first visit.</p>';
+  var appts=mine.filter(function(p){var m=metaOf(p.rid).appt;return p.kind==='appt'&&m&&m.date>=today()&&(m.state==='waiting'||m.state==='in');}).sort(function(a,b){return a.date<b.date?-1:1;});
+  var live=appts.map(function(p){var q=queueInfo(p.rid),a=q.appt,now=a.date===today(),turn=a.state==='in',full=Math.max(1,a.token),part=turn?1:now?Math.max(.06,1-(q.ahead+(a.inRoom?1:0))/full):.06;
+    return '<section class="live'+(turn?' turn':'')+'"><div class="tk"><div class="ringer"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="50"/><circle class="p" cx="56" cy="56" r="50" stroke-dasharray="314" stroke-dashoffset="'+Math.round(314*(1-part))+'"/></svg><div><div class="token" style="text-align:center">'+a.token+'</div><small>Token</small></div></div><div><div class="st">'+(turn?'<span>It is your turn. Please go in.</span>':now?(q.ahead===0?'<span>You are next.</span>':'<span>'+q.ahead+' ahead of you.</span>'):fmtD(a.date)+(p.slot?', '+esc(p.slot):''))+'</div>'+
+      (now&&!turn?'<p style="margin:5px 0 0">'+'<span>Estimated wait about</span> <b>'+q.wait+' min</b></p>':'')+'<p class="small" style="margin:6px 0 0">'+esc(nm(p.clinicId))+'</p></div></div></section>';}).join('')||
+    '<section class="live"><h1>How are you feeling today?</h1><p>Book a doctor and follow your token from home.</p><button class="go" data-act="tab" data-tab="book">'+ic('calendar-plus')+'<span>Book a doctor</span></button></section>';
+  var tiles='<div class="tiles">'+[['calendar-plus','','Book a doctor','tab:book'],['pill','teal','My prescriptions','rec:rx'],['flask-conical','warn','Book a test','jump:qrsec'],['file-text','ok','My reports','rec:scanrep'],['bike','teal','Order medicines','jump:qrsec'],['siren','bad','Emergency card','em']].map(function(t){
+    return '<button class="tile" data-act="tile" data-go="'+t[3]+'">'+tint(t[0],t[1])+'<span>'+t[2]+'</span></button>';}).join('')+'</div>';
+  var rem=reminders().map(function(r){return '<div class="scanbox">'+r.html+'</div>';}).join('');
   var orders=mine.filter(function(p){var m=metaOf(p.rid);return p.kind==='rx'&&m.orderTo&&m.mode;}).map(function(p){var m=metaOf(p.rid);
-    return '<div class="scanbox"><b>'+(m.mode==='delivery'?'&#128757; Home delivery':'&#127978; Pickup')+'</b> &middot; '+esc(nm(m.orderTo))+' '+dBadge(m)+'<div class="small muted">'+meds(p.items,m.given)+'</div>'+dSteps(m)+'</div>';}).join('');
-  var tiles='<div class="tiles">'+[['&#128197;','Book a doctor','tab:book'],['&#128138;','My prescriptions','rec:rx'],['&#129514;','Book a test','jump:qrsec'],['&#128196;','My reports','rec:scanrep'],['&#128757;','Order medicines','jump:qrsec'],['&#128680;','Emergency card','em']].map(function(t){
-    return '<button class="tile" data-act="tile" data-go="'+t[2]+'"><span class="ic" aria-hidden="true">'+t[0]+'</span><span>'+t[1]+'</span></button>';}).join('')+'</div>';
-  return tiles+apptHtml+
-  (rem?'<section class="card" style="margin-bottom:18px"><h2>&#128276; Reminders</h2>'+rem+'</section>':'')+
-  (orders?'<section class="card" style="margin-bottom:18px"><h2>&#128138; My medicine orders</h2>'+orders+'</section>':'')+
-  '<section class="card" style="margin-bottom:18px" id="qrsec"><h2>My QR codes <span class="ta">என் QR குறியீடுகள்</span></h2><p class="small muted">Show a QR code at any medical shop or lab, print it as a slip, or send it from here. It opens only that one prescription or test order.</p><div class="qrs">'+qr+'</div></section>'+
-  '<section class="card"><h2>My journey</h2><p class="small muted">What is done and what is still pending for your recent visits.</p>'+journeys+'</section>';
+    return '<div class="scanbox"><b>'+(m.mode==='delivery'?'Home delivery':'Pickup')+'</b> &middot; '+esc(nm(m.orderTo))+' '+dBadge(m)+'<div class="small muted">'+meds(p.items,m.given)+'</div>'+dSteps(m)+'</div>';}).join('');
+  var shops=active('pharmacy'), labs=active('scan');
+  var qr=mine.filter(function(p){return rxOpen(p)||trOpen(p);}).map(function(p){
+    var isRx=p.kind==='rx', m=metaOf(p.rid), sent=isRx?m.orderTo:m.bookTo;
+    return '<div class="qrcard" id="qc-'+p.rid+'"><div style="display:flex;gap:12px;align-items:center">'+tint(isRx?'pill':'flask-conical',isRx?'teal':'warn')+'<div><b>'+(isRx?'Prescription':'<span>Test order</span>: '+esc(p.test))+'</b><div class="small muted">'+esc(nm(p.clinicId))+' &middot; '+fmt(p.ts)+'</div></div></div>'+
+    '<div class="small" style="margin:10px 0">'+(isRx?meds(p.items,m.given):esc(p.reason||''))+'</div>'+(sent?'<span class="badge ok">'+ic('check')+'<span>'+(isRx?'Order sent to':'Booking sent to')+'</span> '+esc(nm(sent))+'</span> ':'')+(m.given&&m.given.length?'<span class="badge warn">Partly given</span>':'')+
+    (sent?'':'<details class="fold noprint"><summary>'+ic(isRx?'store':'calendar-check')+'<span>'+(isRx?'Order medicines':'Book this test')+'</span></summary><form data-form="sendTo" data-rid="'+p.rid+'"><label for="st-'+p.rid+'">'+(isRx?'Order medicines from':'Book the test at')+'</label><select id="st-'+p.rid+'" name="to">'+opt((isRx?shops:labs).map(function(a){return [a.id,a.name+', '+a.area];}))+'</select>'+
+      (isRx?'<div class="radio-cards" role="radiogroup" aria-label="How do you want your medicines?" style="margin-top:12px"><label><input type="radio" name="mode" value="pickup" checked>'+ic('store')+'<span>Pick up at shop</span></label><label><input type="radio" name="mode" value="delivery">'+ic('bike')+'<span>Home delivery</span></label></div><label for="ad-'+p.rid+'">Delivery address (only for home delivery)</label><textarea id="ad-'+p.rid+'" name="addr" rows="2" placeholder="House, street, area"></textarea>':'')+
+      '<div class="actions"><button type="submit">'+(isRx?'Send order':'Book test')+'</button></div></form></details>')+
+    '<details class="fold"><summary>'+ic('qr-code')+'<span>Show QR code</span></summary>'+qrSvg(codeOf(p))+'<p class="small muted" style="text-align:center">Show this at any '+(isRx?'medical shop.':'lab.')+'</p><div class="actions noprint">'+(isNative()?'<button class="sm alt" data-act="shareQr" data-rid="'+p.rid+'">'+ic('share-2')+'<span>Share slip</span></button>':'<button class="sm alt" data-act="printQr" data-rid="'+p.rid+'">'+ic('printer')+'<span>Print slip</span></button>')+'</div><div class="small muted">Code as text</div><div class="codebox">'+esc(codeOf(p))+'</div></details></div>';
+  }).join('')||emptyHtml('qr-code','No open prescriptions or test orders. New ones appear here after a clinic visit.');
+  var journeys=mine.filter(function(p){return p.kind==='visit';}).slice(0,3).map(function(v){return '<div class="scanbox"><b>'+esc(v.diagnosis||'Visit')+'</b><div class="small muted">'+esc(nm(v.clinicId))+' &middot; '+fmt(v.ts)+'</div>'+journeyHtml(v,mine)+'</div>';}).join('')||emptyHtml('route','Your journey will show here after your first visit.');
+  return live+tiles+(rem?'<section class="card"><h2>'+ic('bell')+' <span>Reminders</span></h2>'+rem+'</section>':'')+
+    (orders?'<section class="card"><h2>'+ic('bike')+' <span>My medicine orders</span></h2>'+orders+'</section>':'')+
+    '<section class="card" id="qrsec"><h2>'+ic('qr-code')+' <span>My prescriptions and tests</span></h2><p class="small muted">Order or book from here, or show the QR code. It opens only that one prescription or test order.</p><div class="qrs">'+qr+'</div></section>'+
+    '<section class="card"><h2>'+ic('route')+' <span>My journey</span></h2>'+journeys+'</section>';
 }
 var DST={pickup:[['new','Order sent'],['ready','Ready for pickup'],['done','Picked up']],delivery:[['new','Order sent'],['packed','Packed'],['out','Out for delivery'],['done','Delivered']]};
 function dLabel(m){var l=DST[m.mode]||[];var f=l.find(function(x){return x[0]===(m.dstate||'new');});return f?f[1]:'';}
 function dBadge(m){return '<span class="badge '+(m.dstate==='done'?'ok':'teal')+'">'+dLabel(m)+'</span>';}
 function dSteps(m){var l=DST[m.mode]||[], ix=l.findIndex(function(x){return x[0]===(m.dstate||'new');});
-  return '<ol class="journey">'+l.map(function(x,i){var c=i<ix||m.dstate==='done'?'done':i===ix?'now':'';return '<li class="'+c+'"><div class="dot">'+(c==='done'?'&#10003;':i+1)+'</div><b>'+x[1]+'</b></li>';}).join('')+'</ol>';}
+  return '<ol class="journey">'+l.map(function(x,i){var c=i<ix||m.dstate==='done'?'done':i===ix?'now':'';return '<li class="'+c+'"><div class="dot">'+(c==='done'?ic('check'):i+1)+'</div><b>'+x[1]+'</b></li>';}).join('')+'</ol>';}
 function journeyHtml(v,pool){
   var appt=pool.filter(function(a){return a.kind==='appt'&&a.clinicId===v.clinicId&&a.ts<=v.ts;})[0];
   var rx=pool.find(function(p){return p.kind==='rx'&&p.visit===v.rid;}), rm=rx?metaOf(rx.rid):{};
@@ -391,7 +473,7 @@ function journeyHtml(v,pool){
     ['Medicines',!rx?'None':rm.dispensedAt?'Given':rm.given&&rm.given.length?'Partly given':rm.orderTo?'Order sent':'Pending',!rx||rm.dispensedAt?'done':'now'],
     ['Follow up',v.followUp?fmtD(v.followUp):'Not needed',!v.followUp||daysUntil(v.followUp)<0?'done':'now']
   ];
-  return '<ol class="journey">'+steps.map(function(s,i){return '<li class="'+s[2]+'"><div class="dot">'+(s[2]==='done'?'&#10003;':i+1)+'</div><b>'+s[0]+'</b><span>'+esc(s[1])+'</span></li>';}).join('')+'</ol>';
+  return '<ol class="journey">'+steps.map(function(s,i){return '<li class="'+s[2]+'"><div class="dot">'+(s[2]==='done'?ic('check'):i+1)+'</div><b>'+s[0]+'</b><span>'+esc(s[1])+'</span></li>';}).join('')+'</ol>';
 }
 function patientBook(){
   var cl=active('clinic');
@@ -436,14 +518,14 @@ function patientSharing(){
 function caregiverHtml(){
   var cg=db.accounts[session.id].caregivers;
   var list=cg.map(function(c){return '<div class="scanbox"><b>'+esc(c.name)+'</b> <span class="muted">('+esc(c.rel)+')</span> <span class="mono">'+esc(c.id)+'</span><div class="actions"><button class="sm danger" data-act="rmCare" data-id="'+esc(c.id)+'">Remove</button></div></div>';}).join('')||'<p class="muted small">No family caregiver added yet.</p>';
-  return '<section class="card" style="margin-top:18px" id="famsec"><h2>&#128106; Family caregiver</h2><p class="small muted">A son, daughter or other family member can approve sharing for you, and see your records and visits. Useful for elderly parents.</p>'+list+
+  return '<section class="card" style="margin-top:18px" id="famsec"><h2>'+ic('users')+' Family caregiver</h2><p class="small muted">A son, daughter or other family member can approve sharing for you, and see your records and visits. Useful for elderly parents.</p>'+list+
   '<form data-form="care" autocomplete="off"><div class="row"><div><label for="cg-ph">Their mobile number</label><input id="cg-ph" name="phone" inputmode="numeric" placeholder="9000000004" required></div><div><label for="cg-rel">They are my</label><select id="cg-rel" name="rel">'+opt(REL)+'</select></div></div>'+
-  '<p class="small muted">They need their own HealthAdda account. They can see all your records until you remove them.</p><div class="actions"><button type="submit" class="sm">Add caregiver</button></div></form></section>';
+  '<p class="small muted">They need their own Staneal account. They can see all your records until you remove them.</p><div class="actions"><button type="submit" class="sm">Add caregiver</button></div></form></section>';
 }
 var BLOOD=['','A+','A-','B+','B-','AB+','AB-','O+','O-'];
 function emergencyHtml(){
   var e=emergencyOf(session.id)||{};
-  var view2=e.rid?'<div class="emcard"><h3>&#128680; My emergency summary</h3>'+emBody(e)+'</div>':'<div class="notice warn">You have not added an emergency summary yet.</div>';
+  var view2=e.rid?'<div class="emcard"><h3>'+ic('siren')+' My emergency summary</h3>'+emBody(e)+'</div>':'<div class="notice warn">You have not added an emergency summary yet.</div>';
   return '<section class="card" style="margin-top:18px" id="emsec"><h2>Emergency summary</h2><p class="small muted">If you cannot answer (for example, you are unconscious), a doctor in the network can open <b>only this summary</b>. You and your family are told at once.</p>'+view2+
   '<details style="margin-top:12px"'+(e.rid?'':' open')+'><summary><b>'+(e.rid?'Change emergency summary':'Add emergency summary')+'</b></summary><form data-form="emer" autocomplete="off">'+
   '<div class="row"><div><label for="em-b">Blood group</label><select id="em-b" name="blood">'+opt(BLOOD.map(function(b){return [b,b||'Not known'];}),e.blood||'')+'</select></div><div><label for="em-a">Allergies</label><input id="em-a" name="allergies" value="'+esc(e.allergies||'')+'" placeholder="For example: penicillin"></div></div>'+
@@ -463,21 +545,22 @@ function clinicHtml(){
   return t+(tab.clinic==='visit'?clinicVisit():tab.clinic==='history'?clinicHistory():tab.clinic==='flow'?clinicFlow():clinicQueue());
 }
 function clinicQueue(){
-  var appts=mine.filter(function(p){return p.kind==='appt';}).map(function(p){return {p:p,a:metaOf(p.rid).appt||{}};})
-    .filter(function(x){return x.a.date>=today();}).sort(function(x,y){return x.a.date<y.a.date?-1:x.a.date>y.a.date?1:x.a.token-y.a.token;});
-  var todayL=appts.filter(function(x){return x.a.date===today();}), later=appts.filter(function(x){return x.a.date>today();});
-  var waiting=todayL.filter(function(x){return x.a.state==='waiting';}).length, avg=db.settings.avgMin||10;
+  var appts=mine.filter(function(p){return p.kind==='appt';}).map(function(p){return {p:p,a:metaOf(p.rid).appt||{}};}).filter(function(x){return x.a.date>=today();}).sort(function(x,y){return x.a.date<y.a.date?-1:x.a.date>y.a.date?1:x.a.token-y.a.token;});
+  var todayL=appts.filter(function(x){return x.a.date===today();}), later=appts.filter(function(x){return x.a.date>today();}), wait=todayL.filter(function(x){return x.a.state==='waiting';}), now=todayL.find(function(x){return x.a.state==='in';}), avg=db.settings.avgMin||10;
   function rows(l,isToday){return l.map(function(x){var a=x.a,p=x.p;
     var b=!isToday?'':a.state==='waiting'?'<button class="sm" data-act="callIn" data-rid="'+p.rid+'">Call in</button> <button class="sm alt" data-act="qstate" data-st="missed" data-rid="'+p.rid+'">Missed</button>':a.state==='in'?'<button class="sm" data-act="startVisit" data-rid="'+p.rid+'">Write prescription</button>':'';
-    return '<tr><td class="token" style="font-size:20px">'+a.token+'</td><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span></td><td>'+esc(p.reason||'')+'</td><td>'+(isToday?esc(p.slot||''):fmtD(a.date)+'<br>'+esc(p.slot||''))+'</td><td>'+stateBadge(a)+'</td><td>'+b+'</td></tr>';}).join('');}
-  return '<div class="stat"><div class="card"><span class="muted small">Waiting now</span><b>'+waiting+'</b></div><div class="card"><span class="muted small">Seen today</span><b>'+todayL.filter(function(x){return x.a.state==='done';}).length+'</b></div><div class="card"><span class="muted small">Estimated time to clear</span><b>'+(waiting*avg)+' min</b><span class="small muted">at '+avg+' min per patient</span></div></div>'+
-  '<section class="card"><h2>Today\'s queue</h2><p class="small muted">Patients see their token and an estimated wait that updates when you call someone in.</p><div class="tw"><table><thead><tr><th>Token</th><th>Patient</th><th>Reason</th><th>Time</th><th>Status</th><th></th></tr></thead><tbody>'+(rows(todayL,true)||'<tr><td colspan="6" class="muted">No bookings for today.</td></tr>')+'</tbody></table></div>'+
-  '<div class="actions"><button class="alt sm" data-act="walkIn">Add a walk-in patient</button></div></section>'+
-  (later.length?'<section class="card" style="margin-top:16px"><h2>Upcoming bookings</h2><div class="tw"><table><thead><tr><th>Token</th><th>Patient</th><th>Reason</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>'+rows(later,false)+'</tbody></table></div></section>':'');
+    return '<tr><td class="token">'+a.token+'</td><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span></td><td>'+esc(p.reason||'')+'</td><td>'+(isToday?esc(p.slot||''):fmtD(a.date)+'<br>'+esc(p.slot||''))+'</td><td>'+stateBadge(a)+'</td><td>'+b+'</td></tr>';}).join('');}
+  var next=wait[0], hero='<section class="live"><div class="nowcard">'+(now?'<div class="token">'+now.a.token+'</div><div class="grow"><div class="small">With the doctor now</div><div class="st">'+esc(now.p.patientName)+'</div></div><button class="go" data-act="startVisit" data-rid="'+now.p.rid+'">'+ic('clipboard-plus')+'<span>Open visit</span></button>':
+    next?'<div class="token">'+next.a.token+'</div><div class="grow"><div class="small">Next patient</div><div class="st">'+esc(next.p.patientName)+'</div></div><button class="go" data-act="callIn" data-rid="'+next.p.rid+'">'+ic('bell')+'<span>Call next patient</span></button>':'<div class="grow"><div class="st">Nobody is waiting.</div><p style="margin:4px 0 0">New bookings appear here at once.</p></div>')+'</div></section>';
+  return hero+'<div class="stat"><div class="card"><span class="muted small">Waiting now</span><b>'+wait.length+'</b></div><div class="card"><span class="muted small">Seen today</span><b>'+todayL.filter(function(x){return x.a.state==='done';}).length+'</b></div><div class="card"><span class="muted small">Estimated time to clear</span><b>'+(wait.length*avg)+' min</b></div></div>'+
+  '<section class="card"><h2>'+ic('users')+' <span>Today\'s queue</span></h2><div class="tw"><table><thead><tr><th>Token</th><th>Patient</th><th>Reason</th><th>Time</th><th>Status</th><th></th></tr></thead><tbody>'+(rows(todayL,true)||'<tr><td colspan="6" class="muted">No bookings for today.</td></tr>')+'</tbody></table></div><button class="alt" data-act="walkIn">'+ic('user-plus')+'<span>Add a walk-in patient</span></button></section>'+
+  (later.length?'<section class="card"><h2>Upcoming bookings</h2><div class="tw"><table><thead><tr><th>Token</th><th>Patient</th><th>Reason</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>'+rows(later,false)+'</tbody></table></div></section>':'');
 }
+function hush(){try{if(isNative())Capacitor.nativePromise('TextToSpeech','stop',{}).catch(function(){});else speechSynthesis.cancel();}catch(e){}}
+var MEDROWS=[0,1,2,3,4,5,6,7];
 function clinicVisit(){
   var pre=visitPrefill||{};
-  var med=[0,1,2,3].map(function(i){return '<div class="row medrow"><input name="m'+i+'" placeholder="Medicine" aria-label="Medicine '+(i+1)+'"><input name="d'+i+'" placeholder="Dose and timing" aria-label="Dose '+(i+1)+'"><input name="n'+i+'" placeholder="Days" inputmode="numeric" aria-label="Days '+(i+1)+'"></div>';}).join('');
+  var med=MEDROWS.map(function(i){return '<div class="row medrow"><input name="m'+i+'" placeholder="Medicine" aria-label="Medicine '+(i+1)+'"><input name="d'+i+'" placeholder="Dose and timing" list="doses" aria-label="Dose '+(i+1)+'"><input name="n'+i+'" placeholder="Days" inputmode="numeric" aria-label="Days '+(i+1)+'"></div>'+(i===3?'<details class="fold"><summary><span>More medicines</span></summary>':i===7?'</details>':'');}).join('')+'<datalist id="doses"><option value="1-0-1 after food"><option value="1-0-0 before food"><option value="0-0-1 at night"><option value="1-1-1 after food"><option value="Only when needed"></datalist>';
   var tests='<div class="chkgrid">'+TESTS.map(function(t,i){return '<label class="chk"><input type="checkbox" name="t'+i+'" value="'+esc(t)+'">'+esc(t)+'</label>';}).join('')+'</div>';
   var hist=pre.pid?mine.filter(function(p){return p.patientId===pre.pid&&p.kind!=='appt'&&p.kind!=='profile'&&p.kind!=='emergency';}):[];
   var other=hist.filter(function(p){return sourceOf(p)!==session.id;}).length;
@@ -502,11 +585,11 @@ function lookupForm(scopeLabel){
   else if(r){
     var q=db.requests.filter(function(x){return x.from===session.id&&x.patientId===r.pid;})[0];
     res='<div class="scanbox"><b>Patient found: <span class="mono">'+esc(r.pid)+'</span></b><div class="small muted">Nothing about this patient is shown until they approve.</div>'+
-    (q&&q.status==='pending'?'<p class="small" style="margin-top:8px"><span class="badge warn">Waiting for patient approval</span> Ask the patient, or their family caregiver, to open HealthAdda and press Approve.</p>':
+    (q&&q.status==='pending'?'<p class="small" style="margin-top:8px"><span class="badge warn">Waiting for patient approval</span> Ask the patient, or their family caregiver, to open Staneal and press Approve.</p>':
      q&&q.status==='approved'?'<p class="small" style="margin-top:8px"><span class="badge ok">Approved</span> '+(q.n||0)+' record'+(q.n===1?'':'s')+' shared with you.</p><div class="actions"><button class="sm alt" data-act="askAgain" data-pid="'+esc(r.pid)+'">Ask again</button></div>':
      '<div class="actions">'+(q&&q.status==='declined'?'<span class="badge bad">Declined last time</span>':'')+'<button class="sm" data-act="askAgain" data-pid="'+esc(r.pid)+'">Ask patient to share '+scopeLabel+'</button></div>')+
-    (session.role==='clinic'?(r.em?'<div class="emcard" style="margin-top:14px"><h3>&#128680; Emergency summary</h3>'+emBody(r.em)+'<p class="small muted" style="margin-top:8px">Opened '+fmt(Date.now())+'. The patient and their family have been told.</p></div>':
-      '<details style="margin-top:14px"><summary><b style="color:var(--bad)">&#128680; Emergency access</b></summary><form data-form="emergency" data-pid="'+esc(r.pid)+'"><p class="small muted" style="margin-top:8px">Only when the patient cannot approve (for example, unconscious) and no family caregiver can be reached. You will see only the emergency summary. The patient and family are told at once, and this is logged.</p>'+
+    (session.role==='clinic'?(r.em?'<div class="emcard" style="margin-top:14px"><h3>'+ic('siren')+' Emergency summary</h3>'+emBody(r.em)+'<p class="small muted" style="margin-top:8px">Opened '+fmt(Date.now())+'. The patient and their family have been told.</p></div>':
+      '<details style="margin-top:14px"><summary><b style="color:var(--bad)">'+ic('siren')+' Emergency access</b></summary><form data-form="emergency" data-pid="'+esc(r.pid)+'"><p class="small muted" style="margin-top:8px">Only when the patient cannot approve (for example, unconscious) and no family caregiver can be reached. You will see only the emergency summary. The patient and family are told at once, and this is logged.</p>'+
       '<label for="em-r">Reason</label><select id="em-r" name="reason">'+opt(['Patient is unconscious','Patient cannot speak or understand','No phone and no family present'])+'</select><div class="actions"><button type="submit" class="danger">Open emergency summary</button></div></form></details>'):'')+'</div>';
   }
   return '<form data-form="lookup" autocomplete="off"><label for="lk">Find a patient by ID or phone number</label><div class="inline"><div><input id="lk" name="q" placeholder="PAT-1001 or 9000000001" required></div><button type="submit">Find</button></div></form>'+res;
@@ -539,12 +622,12 @@ function partnerHtml(kind){
   if(tab[role]==='find')return t+'<div class="grid2"><section class="card"><h2>Find a patient</h2>'+lookupForm(isRx?'open prescriptions':'open test orders')+'</section><section class="card"><h2>How it works</h2><p class="small muted">Searching by ID or phone only finds that the patient exists. The patient approves in their app, and then only '+(isRx?'open prescriptions':'open test orders')+' are shared with you. They appear under '+(isRx?'Prescriptions':'Test orders')+'.</p></section></div>';
   if(tab[role]==='done')return t+(isRx?pharmacyDone():labDone());
   var rows=inbox.map(function(p){var m=metaOf(p.rid);
-    return '<tr><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span>'+(isRx&&m.mode&&m.orderTo===session.id?'<br>'+(m.mode==='delivery'?'<span class="badge teal">&#128757; Home delivery</span>':'<span class="badge">&#127978; Pickup</span>'):'')+'</td><td>'+(isRx?meds(p.items,m.given):esc(p.test)+'<br><span class="muted small">'+esc(p.reason||'')+'</span>')+'</td><td>'+esc(nm(p.clinicId))+'</td><td>'+((isRx?m.orderTo:m.bookTo)===session.id?'<span class="badge ok">Sent by patient</span>':'<span class="badge">Shared</span>')+'</td><td><button class="sm" data-act="openShared" data-rid="'+p.rid+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="5" class="muted">Nothing waiting. Orders the patient sends you, or shares after you ask, appear here.</td></tr>';
+    return '<tr><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span>'+(isRx&&m.mode&&m.orderTo===session.id?'<br>'+(m.mode==='delivery'?'<span class="badge teal">'+ic('bike')+' Home delivery</span>':'<span class="badge">'+ic('store')+' Pickup</span>'):'')+'</td><td>'+(isRx?meds(p.items,m.given):esc(p.test)+'<br><span class="muted small">'+esc(p.reason||'')+'</span>')+'</td><td>'+esc(nm(p.clinicId))+'</td><td>'+((isRx?m.orderTo:m.bookTo)===session.id?'<span class="badge ok">Sent by patient</span>':'<span class="badge">Shared</span>')+'</td><td><button class="sm" data-act="openShared" data-rid="'+p.rid+'">Open</button></td></tr>';}).join('')||'<tr><td colspan="5" class="muted">Nothing waiting. Orders the patient sends you, or shares after you ask, appear here.</td></tr>';
   var dl='';
   if(isRx){
     dl=mine.filter(function(p){var m=metaOf(p.rid);return p.kind==='rx'&&m.orderTo===session.id&&m.mode;}).map(function(p){
       var m=metaOf(p.rid), od=mine.find(function(x){return x.kind==='order'&&x.ref===p.rid;})||{}, l=DST[m.mode], ix=l.findIndex(function(x){return x[0]===(m.dstate||'new');}), nx=l[ix+1];
-      return '<tr><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span></td><td>'+(m.mode==='delivery'?'&#128757; Home delivery<br><span class="small muted">'+esc(od.address||'')+'</span>':'&#127978; Pickup')+'</td><td>'+dBadge(m)+'</td><td>'+(nx?'<button class="sm" data-act="dstate" data-rid="'+p.rid+'" data-st="'+nx[0]+'">Mark: '+nx[1]+'</button>':'')+'</td></tr>';}).join('');
+      return '<tr><td>'+esc(p.patientName||'')+'<br><span class="mono">'+esc(p.patientId)+'</span></td><td>'+(m.mode==='delivery'?ic('bike')+' Home delivery<br><span class="small muted">'+esc(od.address||'')+'</span>':ic('store')+' Pickup')+'</td><td>'+dBadge(m)+'</td><td>'+(nx?'<button class="sm" data-act="dstate" data-rid="'+p.rid+'" data-st="'+nx[0]+'">Mark: '+nx[1]+'</button>':'')+'</td></tr>';}).join('');
     dl='<section class="card" style="margin-top:18px"><h2>Pickups and home deliveries</h2><p class="small muted">The patient sees each update in their app.</p><div class="tw"><table><thead><tr><th>Patient</th><th>How</th><th>Status</th><th></th></tr></thead><tbody>'+(dl||'<tr><td colspan="4" class="muted">No orders yet.</td></tr>')+'</tbody></table></div></section>';
   }
   return t+'<div class="grid2 work">'+scanPanel(kind)+'<section class="card"><h2>'+(isRx?'Medicine orders':'Test bookings')+'</h2><div class="tw"><table><thead><tr><th>Patient</th><th>'+(isRx?'Medicines':'Test')+'</th><th>Clinic</th><th>From</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></section></div>'+dl;
@@ -559,7 +642,7 @@ function scanPanel(kind){
     var body='<dl><dt>Patient</dt><dd>'+esc(p.patientName||'')+' ('+esc(p.patientId)+')</dd><dt>Clinic</dt><dd>'+esc(nm(p.clinicId))+'</dd><dt>Issued</dt><dd>'+fmt(m.ts)+'</dd>'+
       (isRx?'':'<dt>Test</dt><dd>'+esc(p.test)+'</dd><dt>Reason</dt><dd>'+esc(p.reason||'')+'</dd>')+'</dl>';
     var od=isRx?mine.find(function(x){return x.kind==='order'&&x.ref===s.rid;}):null;
-    if(od)body+='<div class="notice" style="margin-top:10px">'+(od.mode==='delivery'?'&#128757; <b>Home delivery</b> to: '+esc(od.address||''):'&#127978; <b>Pickup</b> at your shop')+'</div>';
+    if(od)body+='<div class="notice" style="margin-top:10px">'+(od.mode==='delivery'?ic('bike')+' <b>Home delivery</b> to: '+esc(od.address||''):ic('store')+' <b>Pickup</b> at your shop')+'</div>';
     var action;
     if(done)action='<span class="badge bad">Already '+(isRx?'fully given':'booked')+' on '+fmt(done)+'</span><div class="actions"><button class="alt" data-act="clearScan">Close</button></div>';
     else if(isRx){
@@ -704,14 +787,14 @@ function decodeImage(file){
 
 /* ---------- reminder, read aloud ---------- */
 var CALLT={
- en:{visit:'Hello, this is the HealthAdda assistant calling for {name}. This is a reminder: your follow-up visit at {place} is on {date}. Press 1 to confirm. Press 2 to choose another date.',
-     test:'Hello, this is the HealthAdda assistant calling for {name}. This is a reminder: your {test} at {place} is on {date} at {time}. Press 1 to confirm. Press 2 to change the time.',
+ en:{visit:'Hello, this is the Staneal assistant calling for {name}. This is a reminder: your follow-up visit at {place} is on {date}. Press 1 to confirm. Press 2 to choose another date.',
+     test:'Hello, this is the Staneal assistant calling for {name}. This is a reminder: your {test} at {place} is on {date} at {time}. Press 1 to confirm. Press 2 to change the time.',
      ok:'Thank you. Your visit is confirmed. Get well soon.',rebook:'Okay. We are opening the booking page so you can choose another date.',lab:'Okay. The lab will call you to change the time.'},
- ta:{visit:'வணக்கம், இது HealthAdda உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் மறுபரிசோதனை வருகை {date} அன்று உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். வேறு தேதியைத் தேர்ந்தெடுக்க 2-ஐ அழுத்தவும்.',
-     test:'வணக்கம், இது HealthAdda உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் {test} பரிசோதனை {date} அன்று {time} மணிக்கு உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். நேரத்தை மாற்ற 2-ஐ அழுத்தவும்.',
+ ta:{visit:'வணக்கம், இது Staneal உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் மறுபரிசோதனை வருகை {date} அன்று உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். வேறு தேதியைத் தேர்ந்தெடுக்க 2-ஐ அழுத்தவும்.',
+     test:'வணக்கம், இது Staneal உதவியாளர். {name} அவர்களுக்காக அழைக்கிறோம். நினைவூட்டல்: {place}-இல் உங்கள் {test} பரிசோதனை {date} அன்று {time} மணிக்கு உள்ளது. உறுதிப்படுத்த 1-ஐ அழுத்தவும். நேரத்தை மாற்ற 2-ஐ அழுத்தவும்.',
      ok:'நன்றி. உங்கள் வருகை உறுதி செய்யப்பட்டது. விரைவில் நலம் பெறுங்கள்.',rebook:'சரி. வேறு தேதியைத் தேர்ந்தெடுக்க முன்பதிவு பக்கத்தைத் திறக்கிறோம்.',lab:'சரி. நேரத்தை மாற்ற ஆய்வகம் உங்களை அழைக்கும்.'},
- hi:{visit:'नमस्ते, मैं HealthAdda सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी दोबारा जाँच की मुलाक़ात {date} को है। पुष्टि करने के लिए 1 दबाएँ। दूसरी तारीख़ चुनने के लिए 2 दबाएँ।',
-     test:'नमस्ते, मैं HealthAdda सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी {test} जाँच {date} को {time} बजे है। पुष्टि करने के लिए 1 दबाएँ। समय बदलने के लिए 2 दबाएँ।',
+ hi:{visit:'नमस्ते, मैं Staneal सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी दोबारा जाँच की मुलाक़ात {date} को है। पुष्टि करने के लिए 1 दबाएँ। दूसरी तारीख़ चुनने के लिए 2 दबाएँ।',
+     test:'नमस्ते, मैं Staneal सहायक हूँ, {name} के लिए कॉल कर रही हूँ। याद दिलाना है: {place} में आपकी {test} जाँच {date} को {time} बजे है। पुष्टि करने के लिए 1 दबाएँ। समय बदलने के लिए 2 दबाएँ।',
      ok:'धन्यवाद। आपकी मुलाक़ात पक्की हो गई है। जल्दी ठीक हो जाइए।',rebook:'ठीक है। दूसरी तारीख़ चुनने के लिए बुकिंग पेज खोल रहे हैं।',lab:'ठीक है। समय बदलने के लिए लैब आपको कॉल करेगी।'}
 };
 var LOC={en:'en-IN',ta:'ta-IN',hi:'hi-IN'};
@@ -721,6 +804,8 @@ function callScript(cs){
 }
 function speak(t){
   try{
+    /* Android's app view has no built-in speech, so the installed app asks the phone itself. */
+    if(isNative()){hush();Capacitor.nativePromise('TextToSpeech','speak',{text:t,lang:LOC[LANG],rate:0.95,pitch:1,volume:1,category:'ambient',queueStrategy:0}).catch(function(){flash('This phone has no voice for this language. You can add one in the phone settings under Text-to-speech.','warn');});return;}
     if(!('speechSynthesis' in window))return;
     speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(t); u.lang=LOC[LANG]; u.rate=.92;
@@ -729,18 +814,37 @@ function speak(t){
     speechSynthesis.speak(u);
   }catch(e){}
 }
-function renderCall(){
-  var box=document.getElementById('callbox');
-  if(!callState){if(box)box.remove();return;}
-  if(!box){box=document.createElement('div');box.id='callbox';box.className='modal';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Reminder call');document.body.appendChild(box);}
-  var c=callState, h;
-  if(c.stage==='talk')h='<div class="av">&#129302;</div><h2>HealthAdda assistant</h2><div class="st">Voice reminder</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="ghost" data-act="callKey" data-k="1">1 &middot; Confirm</button><button class="ghost" data-act="callKey" data-k="2">2 &middot; Change</button></div><div class="keys" style="margin-top:10px"><button class="ghost sm" data-act="callRepeat">Repeat</button><button class="red sm" data-act="callEnd">Hang up</button></div>';
-  else h='<div class="av">&#9989;</div><h2>HealthAdda assistant</h2><div class="st">Call finished</div><div class="said" lang="'+LANG+'">'+esc(c.said)+'</div><div class="keys"><button class="big" data-act="callEnd">Close</button></div>';
-  box.innerHTML='<div class="call">'+h+'<p class="small" style="color:#cfe1f5;margin:14px 0 0">Preview: your phone or computer reads the reminder aloud. Real phone calls are not connected yet.</p></div>';
-  translate(box);
+async function openFile(id){
+  var mime, blob;
+  if(window.StanealLocal){var r=await window.StanealLocal.request('GET','files/'+id);if(r.status!==200)throw r.body.error;mime=r.body.mime;blob=new Blob([r.body.body],{type:mime});}
+  else{var f=await fetch('api/files/'+id);if(!f.ok)throw 'File not found.';blob=await f.blob();mime=blob.type;}
+  if(sheet&&sheet.url)URL.revokeObjectURL(sheet.url);
+  sheet={name:'file',mime:mime,url:URL.createObjectURL(blob),blob:blob};
 }
-
+/* Installed app only: hands a file to the phone's own share and open menu. */
+async function shareNative(blob,name){
+  var data=await new Promise(function(ok,no){var fr=new FileReader();fr.onload=function(){ok(fr.result.split(',')[1]);};fr.onerror=no;fr.readAsDataURL(blob);});
+  var w=await Capacitor.nativePromise('Filesystem','writeFile',{path:name,data:data,directory:'CACHE'});
+  try{await Capacitor.nativePromise('Share','share',{files:[w.uri],title:'Staneal'});}catch(e){/* closed without sharing */}
+}
+async function qrPicture(p){
+  var q=qrcode(0,'M');q.addData(codeOf(p));q.make();
+  var n=q.getModuleCount(), s=Math.floor(560/n), c=document.createElement('canvas'), x; c.width=720;c.height=900;x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,720,900);x.fillStyle='#0a2a5e';x.textAlign='center';x.font='700 40px sans-serif';x.fillText('Staneal',360,70);
+  x.font='28px sans-serif';x.fillText(p.kind==='rx'?'Prescription':'Test order',360,120);x.fillText(nm(p.clinicId),360,810,680);x.fillText(fmt(p.ts),360,855);
+  x.fillStyle='#000';var o=(720-n*s)/2;for(var i=0;i<n;i++)for(var j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(o+j*s,155+i*s,s,s);
+  return new Promise(function(ok){c.toBlob(ok,'image/png');});
+}
+async function tryAs(p){
+  if(session){await post('logout');signedOut();}
+  if(p[0]==='patient'){var r=await post('otp/send',{phone:p[1]});await post('otp/verify',{phone:p[1],code:r.testCode});}
+  else await post('login',{role:p[0],id:p[1],pass:ROLES[p[0]].demo[1]});
+  sheet=null;hideSms();await enter();
+}
 /* ---------- language (words are in i18n.js) ---------- */
+function phrase(k,dict){
+  for(var i=0;i<TRP.length;i++){var m=k.match(TRP[i][0]);if(m)return TRP[i][LANG==='ta'?1:2].replace(/\$(\d)/g,function(x,n){return dict[m[n]]||m[n];});}
+}
 function translate(root){
   if(!root||typeof TR==='undefined')return;
   var dict=TR[LANG]||{};
@@ -752,6 +856,7 @@ function translate(root){
     var raw=t._en, k=raw.trim(); if(!k)return;
     var v=dict[k];
     if(v===undefined){var k2=k.replace(/[:.]$/,'');if(k2!==k&&dict[k2]!==undefined)v=dict[k2]+k.slice(-1);}
+    if(v===undefined&&LANG!=='en')v=phrase(k,dict);
     var out=v!==undefined?raw.replace(k,v):raw;
     if(t.nodeValue!==out)t.nodeValue=out;
   });
@@ -765,18 +870,27 @@ function translate(root){
 /* ---------- actions ---------- */
 async function done(req){var r=await req;await loadState();return r;}
 async function act(a,el){
-  flashMsg=null;
   var d=el.dataset||{}, keep=false;
-  if(a==='home'){stopCam();if(session&&view.name==='home')view={name:'portal'};else view={name:'home'};}
-  else if(a==='goLogin'){hideSms();if(session){view={name:'portal'};}else view={name:'login',role:d.role};}
-  else if(a==='goActivate'){hideSms();view={name:'activate',role:d.role};}
+  if(a==='goHome'){stopCam();tab[session.role]=Object.keys(NAV[session.role])[0];view={name:'portal'};window.scrollTo({top:0,behavior:'smooth'});}
+  else if(a==='goWelcome'){hideSms();view={name:'home'};}
+  else if(a==='sheet'){sheet={name:d.s};renderSheet();guardBack();return;}
+  else if(a==='sheetClose'){sheet=null;renderSheet();return;}
+  else if(a==='theme'){THEME=d.t;try{localStorage.setItem('staneal_theme',THEME);}catch(e){}keep=true;}
+  else if(a==='tryAs'){el.disabled=true;try{await tryAs(TRY[+d.i]);}finally{el.disabled=false;}}
+  else if(a==='resetTry'){el.disabled=true;await window.StanealLocal.reset();return;}
+  else if(a==='install'){var ip=installer;installer=null;await ip.prompt();keep=true;}
+  else if(a==='openFile'){await openFile(d.id);renderSheet();guardBack();return;}
+  else if(a==='shareFile'){await shareNative(sheet.blob,sheet.mime==='application/pdf'?'report.pdf':sheet.mime==='image/png'?'report.png':'report.jpg');return;}
+  else if(a==='shareQr'){await shareNative(await qrPicture(mine.find(function(x){return x.rid===d.rid;})),'staneal-slip.png');return;}
+  else if(a==='goLogin'){hideSms();sheet=null;if(session){view={name:'portal'};}else view={name:'login',role:d.role};}
+  else if(a==='goActivate'){hideSms();sheet=null;view={name:'activate',role:d.role};}
   else if(a==='fillDemo'){if($('#li-phone')){$('#li-phone').value='9000000001';return;}var dm=ROLES[view.role].demo;$('#li-id').value=dm[0];$('#li-pass').value=dm[1];return;}
-  else if(a==='lang'){LANG=d.l;try{localStorage.setItem('myhealth_lang',LANG);}catch(e){}keep=true;}
-  else if(a==='fs'){FS=+d.s;try{localStorage.setItem('myhealth_fs',FS);}catch(e){}keep=true;}
+  else if(a==='lang'){LANG=d.l;try{localStorage.setItem('staneal_lang',LANG);}catch(e){}keep=true;}
+  else if(a==='fs'){FS=+d.s;try{localStorage.setItem('staneal_fs',FS);}catch(e){}keep=true;}
   else if(a==='otpBack'){view.otp=null;hideSms();}
   else if(a==='regBack'){view.reg=null;hideSms();}
-  else if(a==='otpResend'){if(view.otp)await sendCode(view.otp,'Your HealthAdda sign-in code is');}
-  else if(a==='otpFill'){var o2=view.reg||view.otp, inp=$('#otp-code')||$('#rg-code');if(o2&&inp){inp.value=o2.testCode;inp.focus();}hideSms();return;}
+  else if(a==='otpResend'){var o1=view.reg||view.otp;if(o1)await sendCode(o1,view.reg?'Your Staneal account code is':'Your Staneal sign-in code is');}
+  else if(a==='otpFill'){var o2=view.reg||view.otp, inp=$('#otp-code');if(o2&&inp){inp.value=o2.testCode;inp.focus();}hideSms();return;}
   else if(a==='smsClose'){hideSms();return;}
   else if(a==='tile'){var g=d.go.split(':');
     if(g[0]==='tab'){tab.patient=g[1];}
@@ -790,12 +904,12 @@ async function act(a,el){
     if(d.k==='1'){await done(post('reminders/'+cs.rem.key+'/confirm'));cs.said=CALLT[LANG].ok;}
     else{cs.said=cs.rem.type==='visit'?CALLT[LANG].rebook:CALLT[LANG].lab;cs.rebook=cs.rem.type==='visit';}
     cs.stage='done';keepRender();speak(cs.said);return;}
-  else if(a==='callEnd'){var cs2=callState;callState=null;try{speechSynthesis.cancel();}catch(e){}
+  else if(a==='callEnd'){var cs2=callState;callState=null;hush();
     if(cs2&&cs2.rebook){tab.patient='book';view.book={clinic:cs2.rem.clinic,date:cs2.rem.date,reason:'Follow-up visit'};}else keep=true;}
   else if(a==='ackAlert'){await done(post('alerts/'+d.id+'/ack'));keep=true;}
   else if(a==='rmCare'){await done(post('caregivers/'+d.id+'/remove'));flash('Caregiver removed. They can no longer see your records.');}
   else if(a==='dstate'){await done(post('orders/'+d.rid+'/state',{state:d.st}));flash('Status updated: '+dLabel(metaOf(d.rid))+'. The patient can see it.');keep=true;}
-  else if(a==='logout'){await post('logout');signedOut();}
+  else if(a==='logout'){sheet=null;await post('logout');signedOut();}
   else if(a==='tab'){stopCam();tab[session.role]=d.tab;scanned=null;lookupRes=null;view={name:'portal'};}
   else if(a==='recFilter'){view.recFilter=d.f;}
   else if(a==='histPid'){view.histPid=d.pid;}
@@ -853,13 +967,13 @@ var FORMS={
     var id=f.id.value.trim().toUpperCase(), r=await post('activate',{id:id,code:f.code.value,pass:f.pass.value});
     flash(r.name+' is active. Sign in with your ID and passcode.');view={name:'login',role:view.role,prefill:id};
   },
-  otpSend:async function(f){var o={phone:digits(f.phone.value)};await sendCode(o,'Your HealthAdda sign-in code is');view.otp=o;},
+  otpSend:async function(f){var o={phone:digits(f.phone.value)};await sendCode(o,'Your Staneal sign-in code is');view.otp=o;},
   otpVerify:async function(f){await post('otp/verify',{phone:view.otp.phone,code:f.code.value});hideSms();await enter();},
   regSend:async function(f){
     if(!pub.selfReg)throw 'Patient registration is closed by the administrator.';
     var o={name:f.name.value.trim(),phone:digits(f.phone.value)};
     if(!o.name)throw 'Please enter your name.';
-    await sendCode(o,'Your HealthAdda account code is');view.reg=o;
+    await sendCode(o,'Your Staneal account code is');view.reg=o;
   },
   regVerify:async function(f){
     var r=await post('otp/verify',{phone:view.reg.phone,name:view.reg.name,code:f.code.value});
@@ -870,16 +984,16 @@ var FORMS={
     var cid=f.clinic.value, date=f.date.value; if(!cid)throw 'No clinic is open for booking yet.';
     var r=await done(post('appointments',{clinic:cid,date:date,slot:f.slot.value,reason:f.reason.value}));
     view.book=null;tab.patient='home';
-    flash('Booked at '+nm(cid)+'. Your token is '+r.token+(date===today()?'. Estimated wait about '+queueInfo(r.rid).wait+' minutes.':' for '+fmtD(date)+'.'));
+    celebrate('You are booked',nm(cid)+(date===today()?'. Estimated wait about '+queueInfo(r.rid).wait+' minutes.':', '+fmtD(date)+'.'),r.token);
   },
   sendTo:async function(f){
     var isRx=Boolean(f.mode), to=f.to.value; if(!to)throw 'No partner is available yet.';
     if(isRx&&f.mode.value==='delivery'&&!f.addr.value.trim())throw 'Please enter the delivery address.';
     await done(post('send',{rid:f.dataset.rid,to:to,mode:isRx?f.mode.value:undefined,address:isRx?f.addr.value:undefined}));
-    flash((isRx?'Prescription sent to ':'Test order sent to ')+nm(to)+'. Only that one record was shared.');
+    celebrate(isRx?'Order sent':'Test order sent',nm(to)+'. Only that one record was shared.');
   },
   visit:async function(f){
-    var items=[0,1,2,3].map(function(i){return {name:f['m'+i].value.trim(),dose:f['d'+i].value.trim(),days:f['n'+i].value.trim()};});
+    var items=MEDROWS.map(function(i){return {name:f['m'+i].value.trim(),dose:f['d'+i].value.trim(),days:f['n'+i].value.trim()};});
     if(items.some(function(i){return !i.name&&(i.dose||i.days);}))throw 'A dose is filled in without a medicine name.';
     items=items.filter(function(i){return i.name;});
     var tests=TESTS.filter(function(t,i){return f['t'+i].checked;}), fu=f.followUp.value;
@@ -914,28 +1028,30 @@ var FORMS={
 };
 function problem(e){if(typeof e!=='string')console.error(e);flash(typeof e==='string'?e:'Something went wrong. Please try again.','bad');}
 async function submitForm(name,f){
-  flashMsg=null;
-  var btn=f.querySelector('button[type=submit]'), ok=true; if(btn)btn.disabled=true;
-  try{await FORMS[name](f);}catch(e){ok=false;problem(e);}
-  if(ok)render();
-  else{
-    /* Keep everything the person typed. If a file is picked, only show the message. */
-    if(btn)btn.disabled=false;
-    var picked=f.isConnected&&f.file&&f.file.files&&f.file.files.length;
-    if(picked)$('#app').insertAdjacentHTML('afterbegin','<div class="notice bad" role="alert">'+esc(flashMsg.t)+'</div>');else keepRender();
+  var btn=f.querySelector('button[type=submit]'); if(btn)btn.disabled=true;
+  $('#toast').innerHTML='';
+  try{await FORMS[name](f);render();}
+  catch(e){
+    problem(e); if(btn)btn.disabled=false;
+    if(!f.isConnected||!session)render(); /* otherwise the form is still there with everything the person typed */
   }
-  window.scrollTo({top:0,behavior:'smooth'});
 }
 
 var CHANGE_ACTS={toggle:1,toggleReg:1,qrfile:1};
-function run(a,t){act(a,t).catch(function(e){problem(e);keepRender();window.scrollTo({top:0,behavior:'smooth'});});}
+function run(a,t){act(a,t).catch(function(e){problem(e);keepRender();});}
 document.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(!t||CHANGE_ACTS[t.dataset.act])return;e.preventDefault();run(t.dataset.act,t);});
 document.addEventListener('change',function(e){var t=e.target;if(t.dataset&&CHANGE_ACTS[t.dataset.act])run(t.dataset.act,t);});
 document.addEventListener('submit',function(e){e.preventDefault();var f=e.target;if(f.dataset.form)submitForm(f.dataset.form,f);});
 
+if(isNative())Capacitor.addListener('App','backButton',function(){if(atRoot())Capacitor.nativePromise('App','minimizeApp',{});else history.back();});
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installer=e;if(!session||sheet)keepRender();});
+if(window.matchMedia)matchMedia('(prefers-color-scheme: dark)').addEventListener('change',function(){applyTheme();});
+if('serviceWorker' in navigator&&!isNative()&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(function(){});
 (async function init(){
-  try{pub=await api('GET','public');if(pub.signedIn)await enter();}
+  var slow=setTimeout(function(){$('#splashnote').textContent='Getting ready. The first time takes a few seconds.';},2500);
+  applyTheme();
+  try{var got=await Promise.all([api('GET','public'),new Promise(function(r){setTimeout(r,900);})]);pub=got[0];if(pub.signedIn)await enter();}
   catch(e){problem(e);}
-  render();
+  clearTimeout(slow);render();document.body.classList.remove('booting');
 })();
 })();

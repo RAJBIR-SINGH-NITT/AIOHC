@@ -1,9 +1,9 @@
 {
-  "name": "healthadda",
+  "name": "staneal",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "HealthAdda: one patient profile shared by the patient, clinic, lab and medical shop.",
+  "description": "Staneal: one patient profile shared by the patient, clinic, lab and medical shop.",
   "engines": {
     "node": ">=22"
   },
@@ -11,7 +11,10 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js",
-    "reset": "node server/reset.js"
+    "reset": "node server/reset.js",
+    "test:browser": "node test/e2e.mjs",
+    "test:phone": "node local/build.js && node test/phone.mjs",
+    "build:phone": "node local/build.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -19,5 +22,11 @@
     "@fastify/static": "^11.0.0",
     "fastify": "^5.12.10",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/hashes": "^2.5.1",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2"
   }
 }

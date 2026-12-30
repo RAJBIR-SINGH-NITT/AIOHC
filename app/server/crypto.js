@@ -31,6 +31,7 @@ export function makeKeyring(masterB64) {
 }
 
 export const sha = (s) => createHash('sha256').update(s).digest('base64url');
+export const randomKey = () => randomBytes(32).toString('base64');
 export const token = () => randomBytes(32).toString('base64url');
 export const newId = (prefix) => prefix + randomBytes(8).toString('hex');
 export const newOtp = () => String(randomInt(100000, 1000000));

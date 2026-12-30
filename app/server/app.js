@@ -7,6 +7,7 @@ import { sha } from './crypto.js';
 import { UserError, fail, limiter } from './util.js';
 import * as A from './accounts.js';
 import * as R from './records.js';
+import { ACTIONS } from './actions.js';
 
 const COOKIE = 'mh_session';
 
@@ -103,32 +104,12 @@ export async function buildApp(ctx) {
     return reply.type(f.mime).header('Content-Disposition', 'inline; filename="report"').send(f.body);
   });
 
-  action('appointments', ['patient'], (me, b) => R.book(ctx, me, b));
-  action('appointments/:rid/cancel', ['patient'], (me, b, p) => R.cancelAppointment(ctx, me, p.rid));
-  action('appointments/:rid/state', ['clinic'], (me, b, p) => R.setQueueState(ctx, me, p.rid, b.state));
-  action('visits', ['clinic'], (me, b) => R.saveVisit(ctx, me, b));
-  action('send', ['patient'], (me, b) => R.sendTo(ctx, me, b));
-  action('scan', ['pharmacy', 'scan'], (me, b) => R.scan(ctx, me, b.code));
-  action('dispense', ['pharmacy'], (me, b) => R.dispense(ctx, me, b));
-  action('orders/:rid/state', ['pharmacy'], (me, b, p) => R.setOrderState(ctx, me, p.rid, b.state));
-  action('tests/accept', ['scan'], (me, b) => R.acceptTest(ctx, me, b));
-  action('reports', ['scan'], (me, b) => R.uploadReport(ctx, me, b), { bodyLimit: 8 * 1024 * 1024 });
-  action('lookup', ['clinic', 'pharmacy', 'scan'], (me, b) => R.lookup(ctx, me, b.q));
-  action('requests', ['clinic', 'pharmacy', 'scan'], (me, b) => R.askAccess(ctx, me, b.pid));
-  action('requests/:id/approve', ['patient'], (me, b, p) => R.answerRequest(ctx, me, p.id, true));
-  action('requests/:id/decline', ['patient'], (me, b, p) => R.answerRequest(ctx, me, p.id, false));
-  action('caregivers', ['patient'], (me, b) => R.addCaregiver(ctx, me, b));
-  action('caregivers/:id/remove', ['patient'], (me, b, p) => R.removeCaregiver(ctx, me, p.id));
-  action('emergency-summary', ['patient'], (me, b) => R.saveEmergency(ctx, me, b));
-  action('emergency', ['clinic'], (me, b) => R.openEmergency(ctx, me, b));
-  action('alerts/:id/ack', ['patient'], (me, b, p) => R.ackAlert(ctx, me, p.id));
-  action('reminders/:rid/confirm', ['patient'], (me, b, p) => R.confirmReminder(ctx, me, p.rid));
-
-  const admin = (url, fn) => action('admin/' + url, ['admin'], async (me, b, p) => { const r = await fn(me, b, p); notifyAll(); return r; });
-  admin('partners', (me, b) => A.addPartner(ctx, me, b));
-  admin('partners/:id', (me, b, p) => A.editPartner(ctx, me, p.id, b));
-  admin('partners/:id/invite', (me, b, p) => A.reinvite(ctx, me, p.id));
-  admin('partners/:id/status', (me, b, p) => A.setPartnerStatus(ctx, me, p.id, b.status));
-  admin('settings', (me, b) => A.saveSetting(ctx, me, b));
+  for (const [url, roles, fn, opts] of ACTIONS) {
+    action(url, roles, async (me, b, p) => {
+      const out = await fn(ctx, me, b, p);
+      if (me.role === 'admin') notifyAll();
+      return out;
+    }, opts);
+  }
   return app;
 }

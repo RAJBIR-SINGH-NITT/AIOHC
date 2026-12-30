@@ -36,7 +36,7 @@ export const SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:
 /** Small in-memory limiter: at most `max` calls per key in `ms`. */
 export function limiter(max, ms) {
   const hits = new Map();
-  setInterval(() => { const t = Date.now(); for (const [k, h] of hits) if (h.until < t) hits.delete(k); }, 60000).unref();
+  setInterval(() => { const t = Date.now(); for (const [k, h] of hits) if (h.until < t) hits.delete(k); }, 60000).unref?.();
   return (key) => {
     const now = Date.now(), h = hits.get(key);
     if (!h || h.until < now) { hits.set(key, { n: 1, until: now + ms }); return; }

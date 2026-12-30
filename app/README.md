@@ -1,8 +1,21 @@
-# HealthAdda app
+# Staneal app
 
 The working app: one server and one database shared by all five portals, so a booking made on the patient's phone appears on the clinic's computer at once.
 
 It runs in **test mode** today. Sign-in codes are shown on screen instead of being sent by SMS, and only made-up data may be used.
+
+## Try it on a phone
+
+| | |
+| --- | --- |
+| Any phone or computer | https://rajbir-singh-nitt.github.io/AIOHC/staneal/ (once this is on `main`) |
+| Android app file | https://github.com/RAJBIR-SINGH-NITT/AIOHC/releases/latest/download/Staneal.apk (made automatically once this is on `main`) |
+
+This **try-out version** has every feature but no server: the same server code runs inside the phone, with its own small database. It works offline, and nothing leaves the phone. Two phones do not see each other's bookings until the server is hosted, so tap the switch button at the top and play each person in turn.
+
+- `npm run build:phone` makes it again from `public/`, `server/` and `local/` into `../staneal`. Do this and commit the result after changing the app.
+- `phone/` turns `../staneal` into the Android app. `.github/workflows/android.yml` builds it, opens it on a virtual phone, and publishes it from `main`.
+- `phone/res/tryout.keystore` is a public test key, only so that a newer try-out installs over an older one. A Play Store version needs its own private key.
 
 ## Run it on your computer
 
@@ -13,7 +26,7 @@ It runs in **test mode** today. Sign-in codes are shown on screen instead of bei
    npm install
    npm start
    ```
-3. Open http://localhost:3000. Sign-ins are listed at the bottom of the home page.
+3. Open http://localhost:3000. Tap **Try it with sample people** to sign in as anyone.
 
 To try several people at once, use a different browser (or a private window) for each one.
 
@@ -49,11 +62,13 @@ Run one copy of the server. Live updates are sent from memory.
 
 ## Tests
 
-`npm test` runs the server tests. `node test/e2e.mjs` runs the whole journey in separate browsers (needs Playwright).
+`npm test` runs the server tests. `npm run test:browser` runs the whole journey in separate browsers against the server, and `npm run test:phone` plays it on one phone with the try-out version, including offline (both need Playwright).
 
 ## Not done yet
 
 - Real SMS codes, and reminders by SMS, WhatsApp or phone call
 - Hosting, backups and monitoring
 - Privacy law (DPDP), prescription and telemedicine checks before any real patient uses it
-- A native speaker's check of the new Tamil and Hindi text
+- A native speaker's check of the Tamil and Hindi text. The administrator's pages are partly in English only.
+
+Icons: [Lucide](https://lucide.dev) (ISC). Font: Plus Jakarta Sans (SIL Open Font License, `public/fonts/OFL.txt`).

@@ -1,10 +1,12 @@
-# HealthAdda: All-in-One Health Care
+# Staneal: All-in-One Health Care
 
 One patient profile that connects the clinic, the lab or scan centre and the medical shop, so the family stops being the messenger.
 
 ## The app
 
-HealthAdda, the working app with a shared server, is in [`app/`](app/README.md). The files below are the earlier browser-only demo, which still uses the old name, My Health.
+Staneal, the working app with a shared server, is in [`app/`](app/README.md). The files below are the earlier browser-only demo, which still uses the old name, My Health.
+
+The phone version to try is in `staneal/` and is served at https://rajbir-singh-nitt.github.io/AIOHC/staneal/ . It is made from `app/`, so do not edit it by hand.
 
 ## Live website
 
