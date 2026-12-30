@@ -42,3 +42,17 @@ for (const n of ['ic_launcher', 'ic_launcher_round']) {
   writeFileSync(`${res}/mipmap-anydpi-v26/${n}.xml`, '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/white"/><foreground android:drawable="@drawable/logo_foreground"/><monochrome android:drawable="@drawable/logo_monochrome"/></adaptive-icon>\n');
 }
 change(`${res}/values/styles.xml`, [['<item name="android:background">@drawable/splash</item>', '<item name="windowSplashScreenBackground">@android:color/white</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/logo_foreground</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>']]);
+// Keeps the sign-in even when the app is closed right after it: Android otherwise saves cookies only now and then.
+writeFileSync(`${app}/src/main/java/in/staneal/tryout/MainActivity.java`, `package in.staneal.tryout;
+
+import android.webkit.CookieManager;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+    }
+}
+`);

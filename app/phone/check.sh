@@ -23,6 +23,7 @@ wait_for 'Continue with mobile number'; picture 1-welcome
 tap 'Try it with sample people'; tap 'Patient A, the mother'
 wait_for 'Test version'; wait_for 'My reports'; picture 2-online
 # It remembers who is signed in after being closed.
+adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell am force-stop in.staneal.tryout; adb shell am start -W -n in.staneal.tryout/.MainActivity
 wait_for 'My reports'; picture 3-reopened
 # Offline: it says so, and the practice version inside the phone still works.
