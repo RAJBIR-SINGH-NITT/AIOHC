@@ -836,6 +836,10 @@ async function qrPicture(p){
   return new Promise(function(ok){c.toBlob(ok,'image/png');});
 }
 async function tryAs(p){
+  if(p[0]==='admin'&&pub.ownAdmin){ /* a hosted test version has its own private administrator passcode */
+    if(session){await post('logout');signedOut();}
+    sheet=null;hideSms();view={name:'login',role:'admin',prefill:p[1]};flash('The administrator passcode is private here. Ask the owner of this test.','warn');return;
+  }
   if(session){await post('logout');signedOut();}
   if(p[0]==='patient'){var r=await post('otp/send',{phone:p[1]});await post('otp/verify',{phone:p[1],code:r.testCode});}
   else await post('login',{role:p[0],id:p[1],pass:ROLES[p[0]].demo[1]});
@@ -884,7 +888,7 @@ async function act(a,el){
   else if(a==='shareQr'){await shareNative(await qrPicture(mine.find(function(x){return x.rid===d.rid;})),'staneal-slip.png');return;}
   else if(a==='goLogin'){hideSms();sheet=null;if(session){view={name:'portal'};}else view={name:'login',role:d.role};}
   else if(a==='goActivate'){hideSms();sheet=null;view={name:'activate',role:d.role};}
-  else if(a==='fillDemo'){if($('#li-phone')){$('#li-phone').value='9000000001';return;}var dm=ROLES[view.role].demo;$('#li-id').value=dm[0];$('#li-pass').value=dm[1];return;}
+  else if(a==='fillDemo'){if(view.role==='admin'&&pub.ownAdmin){$('#li-id').value='ADMIN-01';$('#li-pass').focus();return;}if($('#li-phone')){$('#li-phone').value='9000000001';return;}var dm=ROLES[view.role].demo;$('#li-id').value=dm[0];$('#li-pass').value=dm[1];return;}
   else if(a==='lang'){LANG=d.l;try{localStorage.setItem('staneal_lang',LANG);}catch(e){}keep=true;}
   else if(a==='fs'){FS=+d.s;try{localStorage.setItem('staneal_fs',FS);}catch(e){}keep=true;}
   else if(a==='otpBack'){view.otp=null;hideSms();}

@@ -14,6 +14,7 @@ export function loadConfig(env = process.env) {
   if (production) {
     if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required in production.');
     if (!key) throw new Error('APP_KEY is required in production. Create one with: openssl rand -base64 32');
+    if (testMode && !(env.ADMIN_PASSCODE?.length >= 8)) throw new Error('ADMIN_PASSCODE with at least 8 characters is required, because anyone can open a hosted test version.');
     if (!testMode) {
       // Never fall back to showing codes on screen when real patients could sign in.
       throw new Error('No SMS provider is connected yet, so real sign-in codes cannot be sent. Set TEST_MODE=1 to run with made-up data only.');

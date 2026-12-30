@@ -55,8 +55,17 @@ Data is kept in `app/data`. `npm run reset` clears it.
 | `DATABASE_URL` | Postgres address |
 | `APP_KEY` | 32 random bytes in base64: `openssl rand -base64 32`. **If it is lost, no record can be opened again.** |
 | `TEST_MODE=1` | Required until an SMS provider is connected |
-| `ADMIN_PASSCODE` | Passcode for `ADMIN-01`, used only on the first start |
+| `ADMIN_PASSCODE` | Passcode for `ADMIN-01`, at least 8 characters. Used only on the first start |
 | `TRUST_PROXY=1` | Set when the host puts a proxy in front of the app |
+
+### Free hosting (Render and Neon)
+
+`../render.yaml` holds all of these settings.
+
+1. Create a project at [neon.com](https://neon.com) in the Singapore region and copy its connection string.
+2. Open https://render.com/deploy?repo=https://github.com/RAJBIR-SINGH-NITT/AIOHC , paste the connection string as `DATABASE_URL`, and choose an `ADMIN_PASSCODE`.
+
+The free server sleeps after 15 minutes without visitors, and the next visit takes about a minute to open. Everyone who has the address can sign in with any number while it is in test mode, so use made-up data only.
 
 Run one copy of the server. Live updates are sent from memory.
 

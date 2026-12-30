@@ -604,7 +604,8 @@ var TR={
   "Sample Patient A": "Sample Patient A",
   "Getting ready. The first time takes a few seconds.": "தயாராகிறது. முதல் முறை சில விநாடிகள் ஆகும்.",
   "Partner updated.": "புதுப்பிக்கப்பட்டது.",
-  "Announcement saved.": "அறிவிப்பு சேமிக்கப்பட்டது."
+  "Announcement saved.": "அறிவிப்பு சேமிக்கப்பட்டது.",
+  "The administrator passcode is private here. Ask the owner of this test.": "இங்கு நிர்வாகி கடவுக்குறியீடு தனிப்பட்டது. இந்தச் சோதனையின் உரிமையாளரிடம் கேட்கவும்."
  },
  "hi": {
   "All-in-One Health Care · pilot demo": "ऑल-इन-वन हेल्थ केयर · पायलट डेमो",
@@ -1210,7 +1211,8 @@ var TR={
   "Sample Patient A": "Sample Patient A",
   "Getting ready. The first time takes a few seconds.": "तैयार हो रहा है। पहली बार कुछ सेकंड लगते हैं।",
   "Partner updated.": "अपडेट हो गया।",
-  "Announcement saved.": "सूचना सहेजी गई।"
+  "Announcement saved.": "सूचना सहेजी गई।",
+  "The administrator passcode is private here. Ask the owner of this test.": "यहाँ प्रशासक का पासकोड निजी है। इस टेस्ट के मालिक से पूछें।"
  }
 };
 /* Sentences with names or numbers in them: [English pattern, Tamil, Hindi]. */

@@ -55,7 +55,7 @@ export async function buildApp(ctx) {
   };
   const cookie = { path: '/', httpOnly: true, sameSite: 'strict', secure: config.production };
   const signIn = (reply, s) => reply.setCookie(COOKIE, s.token, { ...cookie, maxAge: s.maxAge });
-  const ipLimit = limiter(config.authLimit ?? 60, 15 * 60000);
+  const ipLimit = limiter(config.authLimit ?? (config.testMode ? 600 : 60), 15 * 60000);
   const guard = async (req) => ipLimit(req.ip);
 
   /** A signed-in action: runs, tells everyone affected, answers with the result. */
@@ -65,10 +65,11 @@ export async function buildApp(ctx) {
     return out;
   });
 
-  app.get('/healthz', async () => { await db.query('select 1'); return { ok: true }; });
+  // The host asks this every few seconds, so it leaves the database asleep. Start-up already fails without a database.
+  app.get('/healthz', async () => ({ ok: true }));
   app.get('/api/public', async (req) => {
     const s = await A.getSettings(db);
-    return { announce: s.announce, selfReg: s.selfReg, testMode: config.testMode, signedIn: Boolean(await A.sessionAccount(db, req.cookies[COOKIE])) };
+    return { announce: s.announce, selfReg: s.selfReg, testMode: config.testMode, ownAdmin: Boolean(config.adminPasscode), signedIn: Boolean(await A.sessionAccount(db, req.cookies[COOKIE])) };
   });
   app.post('/api/otp/send', { preHandler: guard }, (req) => A.sendOtp(ctx, req.body?.phone));
   app.post('/api/otp/verify', { preHandler: guard }, async (req, reply) => {

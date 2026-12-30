@@ -195,5 +195,6 @@ test('production refuses to start without its secrets or with fake sign-in codes
   const env = { NODE_ENV: 'production', DATABASE_URL: 'postgres://x', APP_KEY: Buffer.alloc(32, 1).toString('base64') };
   assert.throws(() => loadConfig({ ...env, APP_KEY: '' }), /APP_KEY/);
   assert.throws(() => loadConfig(env), /SMS provider/);
-  assert.equal(loadConfig({ ...env, TEST_MODE: '1' }).testMode, true);
+  assert.throws(() => loadConfig({ ...env, TEST_MODE: '1' }), /ADMIN_PASSCODE/);
+  assert.equal(loadConfig({ ...env, TEST_MODE: '1', ADMIN_PASSCODE: 'eight-or-more' }).testMode, true);
 });

@@ -34,11 +34,13 @@ async function assertOpen(q, role) {
 }
 
 /* ---------- patients: phone and one-time code ---------- */
+/** The made-up patients in test mode. Many testers share them, so they get more codes. */
+const SAMPLE_PHONES = /^900000000[1-4]$/;
 export async function sendOtp(ctx, phoneRaw) {
   const phone = phoneDigits(phoneRaw) || fail('Please enter a 10 digit mobile number.');
   const ph = ctx.keys.phoneHash(phone), now = Date.now(), code = newOtp();
   const recent = await ctx.db.query('select created from otps where phone_hash=$1 and created > $2', [ph, now - 15 * MIN]);
-  if (recent.length >= (ctx.config?.tryOut ? 500 : 5)) fail('Too many codes were sent to this number. Please wait 15 minutes.', 429);
+  if (recent.length >= (ctx.config?.tryOut || (ctx.config?.testMode && SAMPLE_PHONES.test(phone)) ? 500 : 5)) fail('Too many codes were sent to this number. Please wait 15 minutes.', 429);
   await ctx.db.query('delete from otps where created < $1', [now - DAY]);
   await ctx.db.query('insert into otps (phone_hash, code_hash, created, expires) values ($1,$2,$3,$4)', [ph, ctx.keys.otpHash(ph, code), now, now + 5 * MIN]);
   // Whether the number has an account is only told after the code proves they own it.

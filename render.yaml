@@ -1,0 +1,28 @@
+# Hosts the Staneal server on Render's free plan. The database is a free Neon Postgres.
+# Test mode: sign-in codes show on screen, so only made-up data may be used.
+services:
+  - type: web
+    name: staneal
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: app
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: TEST_MODE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_KEY # locks every patient's records; if it is lost, no record can be opened again
+        generateValue: true
+      - key: DATABASE_URL # the connection string from Neon
+        sync: false
+      - key: ADMIN_PASSCODE # chosen by the owner, at least 8 characters
+        sync: false
