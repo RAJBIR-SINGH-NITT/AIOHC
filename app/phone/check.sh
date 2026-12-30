@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Staneal.apk on the connected (virtual) phone, opens it, and signs in as a sample patient by tapping the screen.
+# Installs Staneal.apk on the connected (virtual) phone, opens it, and uses it online and offline by tapping the screen.
 set -u
 adb install Staneal.apk || exit 1
 adb logcat -c
@@ -18,10 +18,17 @@ for node in re.findall(r'<node [^>]*>', open('ui.xml', encoding='utf8').read()):
 PY
 ); adb shell input tap "$x" "$y"; sleep 1; }
 picture() { sleep 2; adb exec-out screencap -p > "$1.png"; echo "PICTURE $1 $(convert "$1.png" -resize 360x -quality 60 jpg:- 2>/dev/null | base64 -w0)"; }
+# Online: the app opens the shared server.
 wait_for 'Continue with mobile number'; picture 1-welcome
 tap 'Try it with sample people'; tap 'Patient A, the mother'
-wait_for 'How are you feeling today'; picture 2-home
+wait_for 'Test version'; wait_for 'My reports'; picture 2-online
 # It remembers who is signed in after being closed.
 adb shell am force-stop in.staneal.tryout; adb shell am start -W -n in.staneal.tryout/.MainActivity
-wait_for 'How are you feeling today'; picture 3-reopened
-echo "::notice title=Opened on a virtual phone::Signed in as a sample patient, closed, reopened and still signed in."
+wait_for 'My reports'; picture 3-reopened
+# Offline: it says so, and the practice version inside the phone still works.
+adb shell am force-stop in.staneal.tryout; adb shell cmd connectivity airplane-mode enable; sleep 3
+adb shell am start -W -n in.staneal.tryout/.MainActivity
+wait_for 'could not be reached'; picture 4-no-internet
+tap 'Practice without internet'; tap 'Try it with sample people'; tap 'Patient A, the mother'
+wait_for 'Everything stays on this device'; picture 5-practice
+echo "::notice title=Opened on a virtual phone::Signed in on the shared server, reopened still signed in, and used the practice version with no internet."

@@ -1,12 +1,19 @@
-# Builds the Staneal Android app from staneal/, opens it on a virtual phone, and publishes it as a release once it is on main.
+# Checks the shared server, builds the Staneal Android app, opens it on a virtual phone, and publishes it as a release once it is on main.
 name: Android app
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['staneal/**', 'app/phone/**', '.github/workflows/android.yml']
+    paths: ['staneal/**', 'app/phone/**', 'app/test/live.mjs', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: One person books and the clinic sees it, on the shared server
+        run: node app/test/live.mjs https://staneal.onrender.com
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -29,7 +36,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with: { name: Staneal-android, path: Staneal.apk }
   open:
-    needs: build
+    needs: [build, server]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -64,6 +71,6 @@ jobs:
       - name: Publish the download
         run: |
           gh release create "android-${{ github.run_number }}" Staneal.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Staneal for Android, try-out 0.${{ github.run_number }}" \
-            --notes "Try-out version with made-up people. Everything stays on the phone. Do not enter real patient details."
+            --title "Staneal for Android, test 0.${{ github.run_number }}" \
+            --notes "Test version. It uses the shared test server, and has a practice version for use without internet. Use made-up details only, never real patient details."
         env: { GH_TOKEN: '${{ github.token }}' }

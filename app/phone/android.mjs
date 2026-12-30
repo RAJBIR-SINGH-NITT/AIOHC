@@ -1,4 +1,4 @@
-// Makes the Android project for the try-out app in ./android (never committed: it is made fresh for every build).
+// Makes the Android project for the app in ./android (never committed: it is made fresh for every build).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 process.chdir(path.dirname(fileURLToPath(import.meta.url)));
 const version = process.env.APP_VERSION || '1';
 rmSync('android', { recursive: true, force: true });
+// The app opens start/, which leads to the shared server. The try-out version travels along for use without internet.
+rmSync('www', { recursive: true, force: true });
+cpSync('start', 'www', { recursive: true });
+cpSync('../../staneal', 'www/tryout', { recursive: true });
 execFileSync('npx', ['cap', 'add', 'android'], { stdio: 'inherit' });
 
 const app = 'android/app', res = `${app}/src/main/res`;
