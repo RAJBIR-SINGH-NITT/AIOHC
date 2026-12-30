@@ -45,10 +45,18 @@ change(`${res}/values/styles.xml`, [['<item name="android:background">@drawable/
 // Keeps the sign-in even when the app is closed right after it: Android otherwise saves cookies only now and then.
 writeFileSync(`${app}/src/main/java/in/staneal/tryout/MainActivity.java`, `package in.staneal.tryout;
 
+import android.os.Bundle;
 import android.webkit.CookieManager;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+    }
+
     @Override
     public void onPause() {
         super.onPause();
