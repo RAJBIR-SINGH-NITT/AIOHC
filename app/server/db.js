@@ -12,7 +12,7 @@ export async function openDb({ databaseUrl, pgliteDir }) {
 
 async function openPg(url) {
   const { default: pg } = await import('pg');
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 20000 });
   pool.on('error', (e) => console.error('Database connection lost:', e.message));
   return {
     query: async (sql, params) => (await pool.query(sql, params)).rows,
