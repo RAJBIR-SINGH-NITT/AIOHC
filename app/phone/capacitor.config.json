@@ -1,6 +1,11 @@
 {
   "appId": "in.staneal.tryout",
   "appName": "Staneal",
-  "webDir": "../../staneal",
-  "backgroundColor": "#ffffff"
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "allowNavigation": [
+      "staneal.onrender.com"
+    ]
+  }
 }

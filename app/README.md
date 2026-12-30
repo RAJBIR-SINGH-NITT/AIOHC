@@ -8,13 +8,14 @@ It runs in **test mode** today. Sign-in codes are shown on screen instead of bei
 
 | | |
 | --- | --- |
-| Any phone or computer | https://rajbir-singh-nitt.github.io/AIOHC/staneal/ (once this is on `main`) |
-| Android app file | https://github.com/RAJBIR-SINGH-NITT/AIOHC/releases/latest/download/Staneal.apk (made automatically once this is on `main`) |
+| Shared test server, any phone or computer | https://staneal.onrender.com |
+| Practice version, no server | https://rajbir-singh-nitt.github.io/AIOHC/staneal/ |
+| Android app file | https://github.com/RAJBIR-SINGH-NITT/AIOHC/releases/latest/download/Staneal.apk (opens the shared server; has the practice version inside for use without internet) |
 
-This **try-out version** has every feature but no server: the same server code runs inside the phone, with its own small database. It works offline, and nothing leaves the phone. Two phones do not see each other's bookings until the server is hosted, so tap the switch button at the top and play each person in turn.
+The **practice version** has every feature but no server: the same server code runs inside the phone, with its own small database. It works offline, and nothing leaves the phone. Two phones do not see each other's bookings there, so tap the switch button at the top and play each person in turn.
 
 - `npm run build:phone` makes it again from `public/`, `server/` and `local/` into `../staneal`. Do this and commit the result after changing the app.
-- `phone/` turns `../staneal` into the Android app. `.github/workflows/android.yml` builds it, opens it on a virtual phone, and publishes it from `main`.
+- `phone/` makes the Android app: `start/` waits for the shared server and opens it, and `../staneal` travels along for use without internet. `.github/workflows/android.yml` checks the server with `test/live.mjs`, builds the app, opens it on a virtual phone, and publishes it from `main`.
 - `phone/res/tryout.keystore` is a public test key, only so that a newer try-out installs over an older one. A Play Store version needs its own private key.
 
 ## Run it on your computer
@@ -60,7 +61,7 @@ Data is kept in `app/data`. `npm run reset` clears it.
 
 ### Free hosting (Render and Neon)
 
-`../render.yaml` holds all of these settings.
+The shared test server runs at https://staneal.onrender.com (Render, Singapore) with a Neon database, and updates itself from `main`. `../render.yaml` holds the same settings, to set up another copy:
 
 1. Create a project at [neon.com](https://neon.com) in the Singapore region and copy its connection string.
 2. Open https://render.com/deploy?repo=https://github.com/RAJBIR-SINGH-NITT/AIOHC , paste the connection string as `DATABASE_URL`, and choose an `ADMIN_PASSCODE`.

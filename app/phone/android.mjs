@@ -1,4 +1,4 @@
-// Makes the Android project for the try-out app in ./android (never committed: it is made fresh for every build).
+// Makes the Android project for the app in ./android (never committed: it is made fresh for every build).
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 process.chdir(path.dirname(fileURLToPath(import.meta.url)));
 const version = process.env.APP_VERSION || '1';
 rmSync('android', { recursive: true, force: true });
+// The app opens start/, which leads to the shared server. The try-out version travels along for use without internet.
+rmSync('www', { recursive: true, force: true });
+cpSync('start', 'www', { recursive: true });
+cpSync('../../staneal', 'www/tryout', { recursive: true });
 execFileSync('npx', ['cap', 'add', 'android'], { stdio: 'inherit' });
 
 const app = 'android/app', res = `${app}/src/main/res`;
@@ -38,3 +42,25 @@ for (const n of ['ic_launcher', 'ic_launcher_round']) {
   writeFileSync(`${res}/mipmap-anydpi-v26/${n}.xml`, '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@android:color/white"/><foreground android:drawable="@drawable/logo_foreground"/><monochrome android:drawable="@drawable/logo_monochrome"/></adaptive-icon>\n');
 }
 change(`${res}/values/styles.xml`, [['<item name="android:background">@drawable/splash</item>', '<item name="windowSplashScreenBackground">@android:color/white</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/logo_foreground</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>']]);
+// Keeps the sign-in even when the app is closed right after it: Android otherwise saves cookies only now and then.
+writeFileSync(`${app}/src/main/java/in/staneal/tryout/MainActivity.java`, `package in.staneal.tryout;
+
+import android.os.Bundle;
+import android.webkit.CookieManager;
+import androidx.activity.EdgeToEdge;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+    }
+}
+`);

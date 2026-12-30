@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Staneal</title>
+<style>
+@font-face{font-family:Jakarta;src:url(tryout/fonts/jakarta.woff2) format("woff2");font-weight:200 800}
+:root{--bg:#fff;--ink:#0a2a5e;--soft:#51658c;--line:#dfe8f8}
+@media (prefers-color-scheme:dark){:root{--bg:#071b3d;--ink:#f2f6ff;--soft:#a9bbdc;--line:#24406f}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;padding:32px 26px;background:var(--bg);color:var(--ink);font:17px/1.5 Jakarta,system-ui,sans-serif}
+img{width:112px;height:112px;animation:beat 1.8s infinite ease-in-out}@keyframes beat{50%{transform:scale(1.07)}}
+h1{font-size:28px;letter-spacing:-.03em;margin:20px 0 6px}p{margin:0;max-width:320px;color:var(--soft);min-height:52px}
+.bar{width:180px;height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin:22px 0}.bar i{display:block;width:40%;height:100%;border-radius:9px;background:linear-gradient(90deg,#0c62fb,#1bead6);animation:go 1.4s infinite ease-in-out}@keyframes go{from{transform:translateX(-110%)}to{transform:translateX(270%)}}
+button{display:block;width:290px;min-height:54px;border:0;border-radius:18px;font-family:inherit;font-size:17px;font-weight:650;margin-top:12px;background:#0c5be8;color:#fff}button.alt{background:none;color:var(--ink);border:1.5px solid var(--line)}
+[hidden]{display:none}.failed img{animation:none}.failed .bar{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<img src="tryout/symbol.svg" alt="">
+<h1>Staneal</h1>
+<p id="note" role="status"></p>
+<div class="bar" aria-hidden="true"><i></i></div>
+<button id="again" hidden></button>
+<button id="offline" class="alt" hidden></button>
+<script>
+/* The free server sleeps when nobody uses it. This page waits for it, then opens the app.
+   With no internet it offers the practice version, which is inside the phone. */
+var SERVER='https://staneal.onrender.com';
+var T={
+  en:['Opening your care app','The server was resting. It takes about a minute to wake up.','Staneal could not be reached. Check your internet and try again.','Try again','Practice without internet'],
+  ta:['உங்கள் செயலி திறக்கிறது','சர்வர் ஓய்வில் இருந்தது. எழுந்திருக்க சுமார் ஒரு நிமிடம் ஆகும்.','Staneal உடன் இணைக்க முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலவும்.','மீண்டும் முயல்','இணையம் இல்லாமல் பயிற்சி'],
+  hi:['आपका ऐप खुल रहा है','सर्वर आराम में था। चालू होने में लगभग एक मिनट लगता है।','Staneal से कनेक्शन नहीं हुआ। इंटरनेट जाँचकर फिर कोशिश करें।','फिर कोशिश करें','बिना इंटरनेट अभ्यास करें']
+}[(navigator.language||'en').slice(0,2)]||null;
+if(!T)T=['Opening your care app','The server was resting. It takes about a minute to wake up.','Staneal could not be reached. Check your internet and try again.','Try again','Practice without internet'];
+var note=document.getElementById('note'),again=document.getElementById('again'),offline=document.getElementById('offline');
+again.textContent=T[3];offline.textContent=T[4];
+function ready(){return Capacitor.nativePromise('CapacitorHttp','get',{url:SERVER+'/healthz',connectTimeout:20000,readTimeout:70000}).then(function(r){return r.status===200&&JSON.stringify(r.data).indexOf('ok')>0;});}
+async function start(){
+  var began=Date.now();document.body.className='';again.hidden=true;offline.hidden=true;note.textContent=T[0];
+  var slow=setTimeout(function(){note.textContent=T[1];offline.hidden=false;},5000);
+  while(Date.now()-began<100000){
+    if(!navigator.onLine)break;
+    try{if(await ready()){clearTimeout(slow);location.replace(SERVER+'/');return;}}catch(e){}
+    await new Promise(function(r){setTimeout(r,3000);});
+  }
+  clearTimeout(slow);document.body.className='failed';note.textContent=T[2];again.hidden=false;offline.hidden=false;
+}
+again.onclick=start;offline.onclick=function(){location.replace('tryout/index.html');};
+start();
+</script>
+</body>
+</html>
