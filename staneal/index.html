@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Staneal: all your care in one app</title>
+<meta name="description" content="One health profile for the whole journey: doctor, tests, reports and medicines. The patient decides who sees what.">
+<meta name="theme-color" content="#0b55e0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="symbol-32.png">
+<link rel="apple-touch-icon" href="app-icon-square-180.png">
+<link rel="preload" href="fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="booting">
+<div id="splash" role="status" aria-label="Opening Staneal"><div class="mark"><svg viewBox="0 0 400 400" aria-hidden="true"><use href="#mark"/></svg></div><b>Staneal</b><span id="splashnote">All your care in one app</span></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="sg" gradientUnits="userSpaceOnUse" x1="75" y1="284" x2="310" y2="49"><stop offset="0" stop-color="#0c62fb"/><stop offset=".46" stop-color="#18aeec"/><stop offset="1" stop-color="#1bead6"/></linearGradient>
+<g id="mark"><path class="m1" d="M31.7 24.9L145.1 12.2C211.4 4.2 270.7 53.6 270.7 121.1C270.7 175.2 230.3 224.7 175.6 224.7C145.1 224.7 129.7 213.0 96.6 213.0C80.6 213.0 72.6 215.1 58.6 218.6C121.4 222.4 177.1 263.5 177.1 323.1C177.1 346.1 170.5 360.9 162.8 378.9C90.1 377.0 31.7 306.6 31.7 233.6ZM138.1 167.0a36.8 36.8 0 1 0 73.6 0a36.8 36.8 0 1 0 -73.6 0Z" fill-rule="evenodd"/><path class="m2" d="M368.4 161.6C272.1 178.8 212.6 283.5 181.9 387.6C189.1 388.6 195.4 388.9 204.1 388.9C292.6 388.9 368.4 316.4 368.4 233.6Z"/><path class="m3" d="M291.4 71.4a37.1 37.1 0 1 0 74.2 0a37.1 37.1 0 1 0 -74.2 0Z"/></g></defs></svg>
+<header id="topbar"></header>
+<div id="banner"></div>
+<main id="app"></main>
+<nav id="nav" aria-label="Sections"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="sheet"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsqr.js"></script>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
