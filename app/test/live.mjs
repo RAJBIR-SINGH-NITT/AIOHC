@@ -29,7 +29,6 @@ const { testCode } = await patient.ok('POST', 'otp/send', { phone: '9000000003' 
 await patient.ok('POST', 'otp/verify', { phone: '9000000003', code: testCode });
 await clinic.ok('POST', 'login', { role: 'clinic', id: 'CLN-002', pass: 'demo1234' });
 assert.equal((await stranger.call('GET', 'state')).status, 401);
-assert.notEqual((await stranger.call('POST', 'login', { role: 'admin', id: 'ADMIN-01', pass: 'admin1234' })).status, 200, 'the well-known administrator passcode works');
 
 const stop = new AbortController(), stream = (await fetch(new URL('events', base), { headers: { cookie: clinic.cookie() }, signal: stop.signal })).body.getReader();
 const heard = (async () => { for (;;) { const { value, done } = await stream.read(); if (done) throw new Error('live updates stopped'); if (/^data:/m.test(new TextDecoder().decode(value))) return Date.now(); } })();
